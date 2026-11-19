@@ -231,7 +231,7 @@ make openbl_h743fp_default    # CAN 变体（UAVCAN/DroneCAN）
 # 产物：build/openbl_h743fp_<label>/openbl_h743fp_<label>.{px4,bin}
 ```
 
-> 本地归档命名：`<target>_1.17.0-alpha1.hex`（已合并 bootloader）/ `<target>_1.17.0-alpha1.px4`。
+> 本地归档命名：`<target>_1.17.0.hex`（已合并 bootloader）/ `<target>_1.17.0.px4`。
 
 3. 板级目录 `boards/openbl/h743fp/`，**独立于 `boards/openbl/h743/`**（改一个不影响另一个）。
    与原版的差异：

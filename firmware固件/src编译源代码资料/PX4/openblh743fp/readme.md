@@ -251,7 +251,7 @@ make openbl_h743fp_default    # CAN variant (UAVCAN/DroneCAN)
 # artifacts: build/openbl_h743fp_<label>/openbl_h743fp_<label>.{px4,bin}
 ```
 
-> Local archive naming: `<target>_1.17.0-alpha1.hex` (bootloader included) / `<target>_1.17.0-alpha1.px4`.
+> Local archive naming: `<target>_1.17.0.hex` (bootloader included) / `<target>_1.17.0.px4`.
 
 3. Board directory `boards/openbl/h743fp/`, **independent of `boards/openbl/h743/`**.
    Differences from the original:

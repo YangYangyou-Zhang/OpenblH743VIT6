@@ -120,7 +120,7 @@ git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/m
    - `build/openbl_h743_<label>/openbl_h743_<label>.px4`
    - `build/openbl_h743_<label>/openbl_h743_<label>.bin`
 
-> 本地归档命名：`<target>_1.17.0-alpha1.hex`（已合并 bootloader）/ `<target>_1.17.0-alpha1.px4`。
+> 本地归档命名：`<target>_1.17.0.hex`（已合并 bootloader）/ `<target>_1.17.0.px4`。
 
 ## 合并 bootloader + 固件（merged hex）
 

@@ -131,7 +131,7 @@ like an ICM-42605:
    - `build/openbl_h743_<label>/openbl_h743_<label>.px4`
    - `build/openbl_h743_<label>/openbl_h743_<label>.bin`
 
-> Local archive naming: `<target>_1.17.0-alpha1.hex` (bootloader included) / `<target>_1.17.0-alpha1.px4`.
+> Local archive naming: `<target>_1.17.0.hex` (bootloader included) / `<target>_1.17.0.px4`.
 
 ## Merge bootloader + firmware (merged hex)
 

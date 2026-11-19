@@ -60,7 +60,7 @@ engineering project (VIT6 + MINI) is included as
 
 | Family | Version | Targets | Notes |
 |---|---|---|---|
-| PX4 | v1.17.0-alpha1 | `openbl_h743_default`, `openbl_h743_dds`, `openbl_h743fp_default`, `openbl_h743fp_dds` | `default` = CAN/UAVCAN, `dds` = uXRCE-DDS; `h743` = parameters on SD card, `h743fp` = parameters in internal flash |
+| PX4 | v1.17.0 | `openbl_h743_default`, `openbl_h743_dds`, `openbl_h743fp_default`, `openbl_h743fp_dds` | `default` = CAN/UAVCAN, `dds` = uXRCE-DDS; `h743` = parameters on SD card, `h743fp` = parameters in internal flash |
 | ArduPilot | Copter 4.7.1 / Plane 4.7.1 | `arducopter`, `arduplane`, bootloader | board hwdef under `firmware固件/src编译源代码资料/APM/` |
 | Betaflight | 4.5.3 | single target | configuration under `firmware固件/src编译源代码资料/Betafight/` |
 | INAV | 9.0.1 | single target | configuration under `firmware固件/src编译源代码资料/INAV/` |
