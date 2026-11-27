@@ -218,4 +218,3 @@ void board_late_initialize(void)
 	gccfg &= ~OTG_GCCFG_VBDEN;
 	putreg32(gccfg, STM32_OTG_GCCFG);
 }
-

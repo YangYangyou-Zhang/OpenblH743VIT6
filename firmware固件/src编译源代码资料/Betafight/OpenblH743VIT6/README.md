@@ -18,8 +18,8 @@ IMU orientation: `CW90_DEG_FLIP` (calibrated on the actual board).
 
 > **Flash layout note**: Betaflight's H743 linker places the vector table at `0x08000000`,
 > the BF config sector at `0x08020000` and the firmware at `0x08040000`. This **overwrites the
-> APM bootloader** used by PX4/ArduPilot. Flash BF with a full chip erase; to return to
-> PX4/ArduPilot, reflash the APM bootloader first.
+> bootloader** used by PX4/ArduPilot (PX4 uses its own PX4 bootloader, ArduPilot the APM one).
+> Flash BF with a full chip erase; to return to PX4/ArduPilot, reflash the matching bootloader first.
 
 ## PWM Output & DShot
 

@@ -40,6 +40,16 @@ static constexpr int16_t combine(uint8_t msb, uint8_t lsb)
 	return (msb << 8u) | lsb;
 }
 
+static constexpr bool supported_whoami(uint8_t whoami)
+{
+#if defined(CONFIG_ARCH_BOARD_OPENBL_H743) || defined(CONFIG_ARCH_BOARD_OPENBL_H743FP)
+	// Accept the alternate part only with the existing ICM42605 configuration and FIFO format.
+	return whoami == WHOAMI || whoami == WHOAMI_42688P;
+#else
+	return whoami == WHOAMI;
+#endif
+}
+
 ICM42605::ICM42605(const I2CSPIDriverConfig &config) :
 	SPI(config),
 	I2CSPIDriver(config),
@@ -108,23 +118,18 @@ void ICM42605::print_status()
 int ICM42605::probe()
 {
 	for (int i = 0; i < 3; i++) {
+		// force bank 0: the actual register bank after a soft reset is unknown,
+		// but _last_register_bank is default-initialized to 0, so RegisterRead
+		// would otherwise skip the bank select and read from the wrong bank
+		SelectRegisterBank(REG_BANK_SEL_BIT::USER_BANK_0, true);
+
 		uint8_t whoami = RegisterRead(Register::BANK_0::WHO_AM_I);
 
-		if (whoami == WHOAMI || whoami == WHOAMI_42688P) {
+		if (supported_whoami(whoami)) {
 			return PX4_OK;
-
-		} else {
-			DEVICE_DEBUG("unexpected WHO_AM_I 0x%02x", whoami);
-
-			uint8_t reg_bank_sel = RegisterRead(Register::BANK_0::REG_BANK_SEL);
-			int bank = reg_bank_sel >> 4;
-
-			if (bank >= 1 && bank <= 3) {
-				DEVICE_DEBUG("incorrect register bank for WHO_AM_I REG_BANK_SEL:0x%02x, bank:%d", reg_bank_sel, bank);
-				// force bank selection and retry
-				SelectRegisterBank(REG_BANK_SEL_BIT::USER_BANK_0, true);
-			}
 		}
+
+		DEVICE_DEBUG("unexpected WHO_AM_I 0x%02x", whoami);
 	}
 
 	return PX4_ERROR;
@@ -145,8 +150,7 @@ void ICM42605::RunImpl()
 		break;
 
 	case STATE::WAIT_FOR_RESET:
-		if ((RegisterRead(Register::BANK_0::WHO_AM_I) == WHOAMI
-		     || RegisterRead(Register::BANK_0::WHO_AM_I) == WHOAMI_42688P)
+		if (supported_whoami(RegisterRead(Register::BANK_0::WHO_AM_I))
 		    && (RegisterRead(Register::BANK_0::DEVICE_CONFIG) == 0x00)
 		    && (RegisterRead(Register::BANK_0::INT_STATUS) & INT_STATUS_BIT::RESET_DONE_INT)) {
 

@@ -79,7 +79,7 @@ cd PX4-Autopilot
 make openbl_h743_default   # 或 make openbl_h743_dds
 ```
 
-输出 `build/openbl_h743_<label>/openbl_h743_<label>.px4`。Board ID 18848，APM bootloader 通用。
+输出 `build/openbl_h743_<label>/openbl_h743_<label>.px4`。Board ID 18848。PX4 使用本板专用的 PX4 bootloader，不是 APM bootloader。
 
 完整编译/烧录流程（含 bootloader + 固件合并 hex）见 [编译与烧录说明.md](编译与烧录说明.md)。
 

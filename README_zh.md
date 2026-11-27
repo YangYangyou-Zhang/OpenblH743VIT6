@@ -21,7 +21,7 @@
 
 ## 特性
 
-- STM32H743VIT6，**Board ID 18848**，与 ArduPilot 共用 **APM bootloader**
+- STM32H743VIT6，**Board ID 18848**；ArduPilot 目标使用 **APM bootloader**，PX4 目标使用本板的 **PX4 bootloader**，两者都占 `0x08000000`
 - 板载两路 MPU6500；三个 IMU 片选位置（PB12 / PD7 / PD5）都兼容 **ICM-42605 / ICM-42688-P**
 - SPL06 气压计、QMC5883P 罗盘、AT7456E OSD、microSD、CAN/UAVCAN、USB
 - DShot + 电调遥测，可选 INA238 电流计
@@ -56,17 +56,40 @@
 
 | 系列 | 版本 | 目标 | 说明 |
 |---|---|---|---|
-| PX4 | v1.17.0 | `openbl_h743_default`、`openbl_h743_dds`、`openbl_h743fp_default`、`openbl_h743fp_dds` | `default` = CAN/UAVCAN，`dds` = uXRCE-DDS；`h743` = 参数存 SD 卡，`h743fp` = 参数存内部 flash |
+| PX4 | v1.18.0 | `openbl_h743_default`、`openbl_h743_dds`、`openbl_h743fp_default`、`openbl_h743fp_dds` | `default` = CAN/UAVCAN，`dds` = uXRCE-DDS；`h743` = 参数存 SD 卡，`h743fp` = 参数存内部 flash；`openbl_h743fp_default` 不支持应用内更新引导 |
 | ArduPilot | Copter 4.7.1 / Plane 4.7.1 | `arducopter`、`arduplane`、bootloader | 板级 hwdef 在 `firmware固件/src编译源代码资料/APM/` |
 | Betaflight | 4.5.3 | 单一目标 | 配置在 `firmware固件/src编译源代码资料/Betafight/` |
 | INAV | 9.0.1 | 单一目标 | 配置在 `firmware固件/src编译源代码资料/INAV/` |
 
 预编译固件在 [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/)。
-PX4 的合并 hex 已包含 bootloader，用 ST-Link 烧录；`.px4` 可用 QGC 烧录。
 
-> **Bootloader 注意**：PX4 和 ArduPilot 共用 APM bootloader；Betaflight 和 INAV 的固件是从
-> `0x08000000` 直接链接的，**不会保留 APM bootloader**。切回 PX4/ArduPilot 前需要先重新烧回
-> bootloader。
+PX4 有三种文件：`.px4` 只含应用（QGC 烧录）；`.hex` 与 `*-merged.bin` 都含 `0x08000000` 的引导
+和 `0x08020000` 的应用（用 ST-Link/OpenOCD，合并 BIN 的写入地址是 `0x08000000`）。单独的
+`openblh743_bootloader_1.18.0.bin`、`openblh743fp_bootloader_1.18.0.bin` 是两套引导本体。
+
+> **Bootloader 注意**：ArduPilot 使用 **APM bootloader**；PX4 使用**本板专用的 PX4 bootloader**。
+> 因此刷 PX4 合并镜像会替换 APM bootloader，切回 ArduPilot 前需要重新烧回 APM bootloader。
+> Betaflight 和 INAV 从 `0x08000000` 直接链接，会覆盖当时安装的引导。
+>
+> **SD 与 FP 的引导不能互换。** 两者都报板号 `18848`，但 FP 引导把正常应用更新限制在 1–14 扇区，
+> 以保留最后 128 KiB（`0x081E0000`–`0x081FFFFF`）给参数。不要用板号或文件大小判断引导类型。
+
+### PX4 v1.18.0（2026-11-27）
+
+- 四个目标全部基于官方 [PX4 v1.18.0 正式版标签](https://github.com/PX4/PX4-Autopilot/releases/tag/v1.18.0)
+  （`935addf1d6`）重新编译，ARM GCC 10.2.1。这是 Openbl 定制构建，不是上游为本板发布的成品。
+- `openbl_h743fp_default` 需要 1,850,524 B，而应用区只有 1,835,008 B，超出 15,516 B。只在这一
+  目标上去掉应用内引导更新（`bl_update` / `SYS_BL_UPDATE`），释放 40,640 B，余 25,124 B。
+  CAN、飞控、传感器与陀螺仪 FFT 均保留，其合并 HEX 仍含 FP 引导。
+- 新增两块板各自的引导（均为 41,264 B）；FP 引导把正常应用更新限制在 1–14 扇区。
+- H7 引导改为擦除前对**整个目标扇区**做空白检查；上游原先只检查一个 32 字节编程页，可能跳过
+  实际有数据的扇区。
+- VL53L1X 保留下视 20 ms 轮询 / 100 ms 预算 / 110 ms 测量间隔，并传入 v1.18 的质量字段；
+  ICM-42605 仍兼容 `WHO_AM_I` `0x47`；uXRCE-DDS 仍为 v2。
+- 应用大小：`default` 1,850,392 B、`dds` 1,764,792 B、`fp_dds` 1,768,684 B、
+  `fp_default` 1,809,884 B。
+- **台架状态：** 板卡作者已把四个应用和两套引导实际烧录到硬件并反馈正常（2026-11-27）。这是
+  板卡作者的反馈，不是本仓库内的独立台架记录；新板仍需复核 QGC 更新、参数持久化和 ST-Link 恢复。
 
 ## 仓库结构
 

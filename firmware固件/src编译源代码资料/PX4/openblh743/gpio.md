@@ -79,7 +79,7 @@ cd PX4-Autopilot
 make openbl_h743_default   # or make openbl_h743_dds
 ```
 
-Output `build/openbl_h743_<label>/openbl_h743_<label>.px4`. Board ID 18848, APM bootloader compatible.
+Output `build/openbl_h743_<label>/openbl_h743_<label>.px4`. Board ID 18848. PX4 runs its own board-specific PX4 bootloader; this is not the APM bootloader.
 
 For the full build/flash flow (including merged bootloader + firmware hex), see [Build & Flash Guide](readme.md).
 

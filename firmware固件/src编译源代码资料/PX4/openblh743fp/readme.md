@@ -2,7 +2,9 @@
 
 ## What this version is
 
-Same hardware as `../openblh743` (STM32H743VIT6, Board ID 18848, shares the APM bootloader).
+Same hardware as `../openblh743` (STM32H743VIT6, Board ID 18848). This variant uses its own
+**FP PX4 bootloader**, which differs from the SD variant's loader: both report board ID `18848`,
+but only the FP loader restricts normal application updates to sectors 1–14.
 Two differences:
 
 1. **Parameters are stored in internal flash and do not depend on the SD card.**
@@ -133,8 +135,13 @@ Current usage:
 
 | Variant | Flash used | Free |
 |------|-----------|------|
-| `openbl_h743fp_dds` | 1,757,264 B / 1792 KB = **95.76%** | ~76 KB |
-| `openbl_h743fp_default` (CAN) | 1,832,760 B / 1792 KB = **99.88%** | **~2.2 KB** ⚠️ |
+| `openbl_h743fp_dds` | 1,768,684 B / 1792 KB = **96.39%** | ~65 KB |
+| `openbl_h743fp_default` (CAN) | 1,809,884 B / 1792 KB = **98.63%** | **~25 KB** |
+
+> Since v1.18.0 the CAN variant no longer carries the in-app bootloader updater
+> (`bl_update` / `SYS_BL_UPDATE`), which is what created this headroom. Flash its bootloader
+> with ST-Link; the merged HEX still contains the FP loader. FP/DDS and both SD variants keep
+> the in-app updater.
 
 ## VTOL / Fixed-wing support (2026-10-22)
 
@@ -179,11 +186,12 @@ no input.
 
 ## Local modifications to PX4 shared code
 
-Besides the board directory `boards/openbl/`, this source tree contains three local changes to
+Besides the board directory `boards/openbl/`, this source tree contains four local changes to
 **PX4 shared code**. They are not upstream and will be overwritten by `git pull` /
 `git checkout` — back them up before upgrading.
 The patched versions of these files are included under `../shared_src/` (same relative paths
-as in the PX4 tree); copy them over the corresponding files.
+as in the PX4 tree); copy them over the corresponding files. Individual patches are kept under
+`../patches/` for comparison with upstream.
 
 ### 1. VL53L1X laser rangefinder driver
 
@@ -211,15 +219,18 @@ File: `src/drivers/distance_sensor/vl53l1x/vl53l1x.cpp`
 
 File: `src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client/cmake/SuperBuild.cmake`
 
-`GIT_REPOSITORY` was changed from a hard-coded build directory to
-`$ENV{HOME}/gitcache/microcdr` (a local clone of Micro-CDR v2.0.1); otherwise the dds target
-fails with `Failed to clone repository` after a clean build. Create the cache with:
+`GIT_REPOSITORY` no longer points at one machine's build directory: it defaults to the upstream
+`https://github.com/eProsima/Micro-CDR.git`, and `OPENBL_MICROCDR_CACHE` can point at a local
+mirror for offline builds. The version is still the client-pinned Micro-CDR **v2.0.1**.
 
 ```bash
 git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/microcdr
 ```
 
-or adjust the path to your own copy.
+```bash
+export OPENBL_MICROCDR_CACHE=$HOME/gitcache/microcdr
+```
+
 **This is a submodule change and will be reverted by `git submodule update`.**
 
 ### 3. ICM-42605 driver also accepts ICM-42688-P
@@ -239,6 +250,18 @@ like an ICM-42605:
 (1 g along gravity, zero gyro bias, correct axis signs) before flight. The patched files are in
 `../shared_src/`; `git pull` / `git checkout` will revert them.
 
+### 4. H7 bootloader: blank-check the whole erase sector
+
+File: `platforms/nuttx/src/bootloader/stm/stm32_common/main.c` (patch: `../patches/0001-openbl-h7-blank-check.patch`)
+
+Upstream `flash_func_erase_sector()` passes a **128 KB erase-block index** to NuttX's
+`up_progmem_ispageerased()`, which inspects a 32-byte program page at a different address. A
+sector holding only a little data could be treated as blank and skipped, after which the
+whole-image blank check failed and the update aborted. This change scans the already
+bounds-checked target sector word by word and skips only a truly blank sector; the `force` path
+is unchanged. It applies to STM32H7 only.
+
+
 ## Build
 
 1. Toolchain must be **GCC 10.2.1** (`arm-none-eabi-10-2020-q4-major`). H7 code built with
@@ -251,7 +274,9 @@ make openbl_h743fp_default    # CAN variant (UAVCAN/DroneCAN)
 # artifacts: build/openbl_h743fp_<label>/openbl_h743fp_<label>.{px4,bin}
 ```
 
-> Local archive naming: `<target>_1.17.0.hex` (bootloader included) / `<target>_1.17.0.px4`.
+> Local archive naming: `<target>_1.18.0.px4` (application only, QGC); `<target>_1.18.0.hex` and
+> `<target>_1.18.0-merged.bin` contain the **FP** loader at `0x08000000` plus the application at
+> `0x08020000` (ST-Link/OpenOCD; write the merged BIN at `0x08000000`).
 
 3. Board directory `boards/openbl/h743fp/`, **independent of `boards/openbl/h743/`**.
    Differences from the original:
@@ -268,13 +293,17 @@ make openbl_h743fp_default    # CAN variant (UAVCAN/DroneCAN)
 
 ```bash
 O=arm-none-eabi-objcopy
-$O -I binary -O ihex --change-addresses 0x08000000 openbl_h743_bootloader.bin /tmp/bl.hex
+$O -I binary -O ihex --change-addresses 0x08000000 openbl_h743fp_bootloader.bin /tmp/bl.hex
 $O -I binary -O ihex --change-addresses 0x08020000 openbl_h743fp_dds.bin       /tmp/fw.hex
 grep -v ':00000001FF' /tmp/bl.hex > openblh743fp_dds_merged.hex
 cat /tmp/fw.hex >> openblh743fp_dds_merged.hex
 ```
 
 (For the CAN variant, replace `dds` with `default`.)
+
+The published `openblh743fp_bootloader_1.18.0.bin` is exactly this FP loader; the merged HEX files
+already contain it, so merging is only needed when rebuilding. The CAN variant has **no in-app
+bootloader update** since v1.18.0 — flash that loader with ST-Link instead of `SYS_BL_UPDATE`.
 
 ## Flashing
 

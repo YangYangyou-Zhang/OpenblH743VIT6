@@ -1,0 +1,30 @@
+Subject: [PATCH] Openbl H7: blank-check the requested erase sector instead of a write page
+
+--- a/platforms/nuttx/src/bootloader/stm/stm32_common/main.c
++++ b/platforms/nuttx/src/bootloader/stm/stm32_common/main.c
+@@ -481,9 +481,25 @@
+ 		return;
+ 	}
+ 
++#if defined(CONFIG_ARCH_CHIP_STM32H7) && defined(OPENBL_H7_CHECK_ERASE_BLOCK)
++	// H7 program pages are 32 bytes, not erase sectors. Only examine the
++	// already range-checked application sector, and skip wear if it is blank.
++	const uintptr_t base = APP_LOAD_ADDRESS + (sector - BOARD_FIRST_FLASH_SECTOR_TO_ERASE) * FLASH_SECTOR_SIZE;
++	bool needs_erase = force;
++
++	for (size_t offset = 0; !needs_erase && offset < FLASH_SECTOR_SIZE; offset += sizeof(uint32_t)) {
++		needs_erase = getreg32(base + offset) != UINT32_MAX;
++	}
++
++	if (needs_erase) {
++		up_progmem_eraseblock(sector);
++	}
++
++#else
+ 	if (force || (up_progmem_ispageerased(sector) != 0)) {
+ 		up_progmem_eraseblock(sector);
+ 	}
++#endif
+ }
+ 
+ void

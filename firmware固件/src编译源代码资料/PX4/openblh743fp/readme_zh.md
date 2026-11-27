@@ -2,7 +2,9 @@
 
 ## 这个版本是什么
 
-和 `../openblh743` 是**同一块硬件**（STM32H743VIT6，Board ID 18848，共用 APM bootloader）。
+和 `../openblh743` 是**同一块硬件**（STM32H743VIT6，Board ID 18848）。本变体使用自己的
+**FP PX4 bootloader**，与 SD 版引导不同：两者都报板号 `18848`，但只有 FP 引导把正常应用更新
+限制在 1–14 扇区。
 两个区别：
 
 1. **参数存内部 flash，不依赖 SD 卡。**
@@ -121,8 +123,11 @@ icm42605 start -s -b 2 -c 12 -R <旋转>   # PB12
 
 | 变体 | flash 占用 | 余量 |
 |------|-----------|------|
-| `openbl_h743fp_dds` | 1,757,264 B / 1792 KB = **95.76%** | ~76 KB |
-| `openbl_h743fp_default`（CAN） | 1,832,760 B / 1792 KB = **99.88%** | **~2.2 KB** ⚠️ |
+| `openbl_h743fp_dds` | 1,768,684 B / 1792 KB = **96.39%** | ~65 KB |
+| `openbl_h743fp_default`（CAN） | 1,809,884 B / 1792 KB = **98.63%** | **~25 KB** |
+
+> 自 v1.18.0 起，CAN 变体不再带应用内引导更新（`bl_update` / `SYS_BL_UPDATE`），这份余量正是
+> 由此而来。它的引导请用 ST-Link 烧录；合并 HEX 仍含 FP 引导。FP/DDS 与两个 SD 变体保留该功能。
 
 ## 固定翼/VTOL 支持（2026-10-22）
 
@@ -166,9 +171,10 @@ icm42605 start -s -b 2 -c 12 -R <旋转>   # PB12
 
 ## 本地对 PX4 公共代码的改动
 
-除板级目录 `boards/openbl/` 外，这棵源码树还包含三处对 **PX4 公共代码**的本地修改。
+除板级目录 `boards/openbl/` 外，这棵源码树还包含四处对 **PX4 公共代码**的本地修改。
 它们不在上游，`git pull` / `git checkout` 会覆盖，升级前请先备份。
-这三处修改后的文件已收录在 `../shared_src/`（目录结构与 PX4 源码树一致），可直接覆盖到对应位置。
+这四处修改后的文件已收录在 `../shared_src/`（目录结构与 PX4 源码树一致），可直接覆盖到对应位置；
+单项补丁另放在 `../patches/`，便于对照上游。
 
 ### 1. VL53L1X 激光测距驱动
 
@@ -195,15 +201,19 @@ icm42605 start -s -b 2 -c 12 -R <旋转>   # PB12
 
 文件：`src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client/cmake/SuperBuild.cmake`
 
-`GIT_REPOSITORY` 由硬编码的 build 目录改为 `$ENV{HOME}/gitcache/microcdr`（Micro-CDR v2.0.1
-的本地克隆），否则清理 build 后编译 dds 目标会因 `Failed to clone repository` 失败。
-缓存可以这样创建：
+`GIT_REPOSITORY` 不再写死某台机器的 build 目录：默认仍指向上游
+`https://github.com/eProsima/Micro-CDR.git`；设置环境变量 `OPENBL_MICROCDR_CACHE` 可改指本地镜像，
+适合离线编译。版本仍由客户端锁定的 Micro-CDR **v2.0.1** 决定。可这样准备镜像并启用：
 
 ```bash
 git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/microcdr
 ```
 
-或者把路径改成你自己的副本。**这是子模块内的改动，`git submodule update` 会冲掉。**
+```bash
+export OPENBL_MICROCDR_CACHE=$HOME/gitcache/microcdr
+```
+
+**这是子模块内的改动，`git submodule update` 会冲掉。**
 
 ### 3. ICM-42605 驱动兼容 ICM-42688-P
 
@@ -220,6 +230,16 @@ git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/m
 **这是兼容性 hack，不是原生驱动。** 飞行前必须台架验证加速度计/陀螺数据（重力轴 1 g、静止零偏、
 旋转方向）。补丁文件已放入 `../shared_src/`；`git pull` / `git checkout` 会覆盖它们。
 
+### 4. H7 引导擦除前的扇区空白检查
+
+文件：`platforms/nuttx/src/bootloader/stm/stm32_common/main.c`（补丁见 `../patches/0001-openbl-h7-blank-check.patch`）
+
+上游的 `flash_func_erase_sector()` 在 H7 上把 **128 KB 擦除块号**传给了 NuttX 的
+`up_progmem_ispageerased()`，而后者检查的是 32 字节编程页，位置对不上。某扇区只有少量数据时
+可能被误判为“已空”而跳过擦除，随后的整体空白校验失败，升级中止。本改动在已通过边界检查的
+目标扇区内逐字检查整块，全空才跳过；`force`（强制擦除）路径不变。仅作用于 STM32H7。
+
+
 ## 编译
 
 1. 工具链必须用 **GCC 10.2.1**（`arm-none-eabi-10-2020-q4-major`）。GCC 13.x 生成的 H7 代码无法启动。
@@ -231,7 +251,9 @@ make openbl_h743fp_default    # CAN 变体（UAVCAN/DroneCAN）
 # 产物：build/openbl_h743fp_<label>/openbl_h743fp_<label>.{px4,bin}
 ```
 
-> 本地归档命名：`<target>_1.17.0.hex`（已合并 bootloader）/ `<target>_1.17.0.px4`。
+> 本地归档命名：`<target>_1.18.0.px4`（仅应用，QGC 用）；`<target>_1.18.0.hex` 与
+> `<target>_1.18.0-merged.bin` 含 `0x08000000` 的 **FP** 引导和 `0x08020000` 的应用
+> （ST-Link/OpenOCD；合并 BIN 写入地址为 `0x08000000`）。
 
 3. 板级目录 `boards/openbl/h743fp/`，**独立于 `boards/openbl/h743/`**（改一个不影响另一个）。
    与原版的差异：
@@ -248,13 +270,17 @@ make openbl_h743fp_default    # CAN 变体（UAVCAN/DroneCAN）
 
 ```bash
 O=arm-none-eabi-objcopy
-$O -I binary -O ihex --change-addresses 0x08000000 openbl_h743_bootloader.bin /tmp/bl.hex
+$O -I binary -O ihex --change-addresses 0x08000000 openbl_h743fp_bootloader.bin /tmp/bl.hex
 $O -I binary -O ihex --change-addresses 0x08020000 openbl_h743fp_dds.bin       /tmp/fw.hex
 grep -v ':00000001FF' /tmp/bl.hex > openblh743fp_dds_merged.hex
 cat /tmp/fw.hex >> openblh743fp_dds_merged.hex
 ```
 
 （CAN 版把 `dds` 换成 `default`。）
+
+随仓库发布的 `openblh743fp_bootloader_1.18.0.bin` 就是这个 FP 引导；合并 HEX 里已经包含它，
+只有自己重新编译时才需要手工合并。自 v1.18.0 起 **CAN 版不支持应用内更新引导**，请用 ST-Link
+直接烧写该引导，而不是 `SYS_BL_UPDATE`。
 
 ## 烧录
 
@@ -283,7 +309,7 @@ AT7456E 用法、SPI2 DMA 关闭等。GPIO 表见 `../openblh743/gpio_zh.md`（�
 
 - **飞行日志仍依赖 SD 卡**（写 `/fs/microsd/log`）—— 参数搬进内部 flash 后，只有"参数存储"
   不再需要 SD 卡，日志照旧写在卡上。
-- 固件区上限 **1792KB**：`openbl_h743fp_dds` 剩约 76 KB，`openbl_h743fp_default` 只剩约 2.2 KB（99.88%），加功能前先编译看余量。
+- 固件区上限 **1792KB**：`openbl_h743fp_dds` 剩约 65 KB，`openbl_h743fp_default` 剩约 25 KB（98.63%），加功能前先编译看余量。
 - PX4 板级配置的坑：
   - `default.px4board` 是**基底**、`<变体>.px4board` **覆盖**它 —— 只改基底里的功能开关无效，
     必须改变体文件（或两个都改）。

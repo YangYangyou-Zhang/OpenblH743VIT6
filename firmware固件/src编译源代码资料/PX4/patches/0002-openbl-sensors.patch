@@ -1,0 +1,369 @@
+diff --git a/src/drivers/distance_sensor/vl53l1x/vl53l1x.cpp b/src/drivers/distance_sensor/vl53l1x/vl53l1x.cpp
+index 9ca071e0ab811002383f54874a1df3a7c63e77b9..1a12915aa623e1707de77d4957fbc94ffc5deb23 100644
+--- a/src/drivers/distance_sensor/vl53l1x/vl53l1x.cpp
++++ b/src/drivers/distance_sensor/vl53l1x/vl53l1x.cpp
+@@ -42,7 +42,6 @@
+ #define VL53L1X_INTER_MEAS_MS				           250 // ms
+ #define VL53L1X_SHORT_RANGE			            1  // sub-2 meter distance mode
+ #define VL53L1X_LONG_RANGE			            2  // sub-4 meter distance mode
+-#define VL53L1X_RANGE_STATUS_OK                 0 // range status ok
+ #define VL53L1X_ROI_MID_RIGHT                 231 // ROI middle right of optical center
+ #define VL53L1X_ROI_MID_LEFT                  167 // ROI middle left of optical center
+ 
+@@ -151,7 +150,38 @@ static const uint8_t status_rtn[24] = { 255, 255, 255, 5, 2, 4, 1, 7, 3, 0,
+ 
+ // ROI array assignment
+ 
+-uint8_t roi_center[] = { VL53L1X_ROI_MID_RIGHT, VL53L1X_ROI_MID_LEFT};
++static constexpr uint8_t roi_center[] = {VL53L1X_ROI_MID_RIGHT, VL53L1X_ROI_MID_LEFT};
++
++// Openbl 4 x 4 SPAD scan: right to left, middle row, then low and high rows.
++static constexpr uint8_t openbl_roi_center[] = {
++	247, 215, 183, 167, 151,
++	10, 42, 74, 90, 106,
++	243, 211, 179, 163, 147
++};
++static constexpr unsigned OPENBL_POLL_US = 20000;
++static constexpr unsigned OPENBL_BUDGET_MS = 100;
++static constexpr unsigned OPENBL_INTER_MEAS_MS = 110;
++
++bool VL53L1X::openbl_downward() const
++{
++#if defined(CONFIG_ARCH_BOARD_OPENBL_H743) || defined(CONFIG_ARCH_BOARD_OPENBL_H743FP)
++	return _sensor_orientation == distance_sensor_s::ROTATION_DOWNWARD_FACING;
++#else
++	return false;
++#endif
++}
++
++int VL53L1X::advance_zone()
++{
++	const uint8_t next = (_zone_index + 1) % _zone_limit;
++	const int ret = VL53L1X_SetROICenter(openbl_downward() ? openbl_roi_center[next] : roi_center[next]);
++
++	if (ret == PX4_OK) {
++		_zone_index = next;
++	}
++
++	return ret;
++}
+ 
+ VL53L1X::VL53L1X(const I2CSPIDriverConfig &config) :
+ 	I2C(config),
+@@ -175,7 +205,7 @@ VL53L1X::VL53L1X(const I2CSPIDriverConfig &config) :
+ 	_px4_rangefinder.set_fov(math::radians(27.f));
+ 
+ 	// Zone limits
+-	_zone_limit = sizeof(roi_center) / sizeof(uint8_t);
++	_zone_limit = openbl_downward() ? sizeof(openbl_roi_center) : sizeof(roi_center);
+ 
+ 	// Zone index
+ 	_zone_index = 0;
+@@ -195,55 +225,48 @@ VL53L1X::~VL53L1X()
+ 
+ int VL53L1X::collect()
+ {
+-	uint8_t ret = 0;
+-	uint8_t raw_status = VL53L1X_RANGE_STATUS_OK;
++	uint8_t mapped_status = 255;
+ 	uint16_t distance_mm = 0;
+ 	static constexpr float DOWNWARD_FACING_THETA = -1.57f;
+ 	static constexpr float RIGHT_PSI = 0.117809725;
+ 	static constexpr float LEFT_PSI = -0.117809725;
+ 	perf_begin(_sample_perf);
+ 
+-
+-	ret = VL53L1X_GetRangeStatus(&raw_status);
+-
+-	RangeStatus rangeStatus = static_cast<RangeStatus>(raw_status);
+-
+-	if ((ret != PX4_OK) || (rangeStatus == RangeStatus::RoiOutOfBounds)) {
+-		perf_count(_comms_errors);
++	if (VL53L1X_GetRangeStatus(&mapped_status) != PX4_OK) {
+ 		perf_end(_sample_perf);
+ 		return PX4_ERROR;
+ 	}
+ 
+-	int8_t quality = 0;
+-
+-	if (rangeStatus == RangeStatus::Ok) {
+-		quality = 100;
++	const auto range_status = static_cast<RangeStatus>(mapped_status);
++	const bool openbl = openbl_downward();
++	const bool discard = range_status == RangeStatus::RoiOutOfBounds || (openbl && range_status == RangeStatus::LegacyDiscard);
+ 
+-	} else {
+-		quality = 0;
++	if (discard && !openbl) {
++		perf_count(_comms_errors);
++		perf_end(_sample_perf);
++		return PX4_ERROR;
+ 	}
+ 
+ 	const hrt_abstime timestamp_sample = hrt_absolute_time();
++	int ret = discard ? PX4_OK : VL53L1X_GetDistance(&distance_mm);
++	ret |= VL53L1X_ClearInterrupt(); // acknowledge even a discarded measurement
++	ret |= advance_zone();
++	perf_end(_sample_perf);
+ 
+-	ret = VL53L1X_GetDistance(&distance_mm);
+-
+-	ret |= VL53L1X_ClearInterrupt();
+-
+-	// zone modulus increment
+-	_zone_index = (_zone_index + 1) % _zone_limit;
+-
+-	// Set the ROI center based on zone incrementation
+-	ret |= VL53L1X_SetROICenter(roi_center[_zone_index]);
+-
+-	if (ret != PX4_OK) {
+-		perf_count(_comms_errors);
+-		perf_end(_sample_perf);
++	if (ret != PX4_OK || discard) {
+ 		return PX4_ERROR;
+ 	}
+ 
+-	perf_end(_sample_perf);
++	const float distance_m = distance_mm / 1000.f;
++	const int8_t quality = range_status == RangeStatus::Ok ? 100 : 0;
++
++	if (openbl) {
++		// The 20 ms scan is not synchronized to the 110 ms measurement period.
++		// Use the configured mounting orientation, not a quaternion for the next ROI.
++		_px4_rangefinder.update(timestamp_sample, distance_m, quality);
++		return PX4_OK;
++	}
+ 
+-	float distance_m = distance_mm / 1000.f;
+ 	float psi = 0.f;
+ 	float theta = 0.f;
+ 
+@@ -285,10 +308,9 @@ void VL53L1X::print_status()
+ 
+ int VL53L1X::probe()
+ {
+-	uint8_t ret, data;
+-	ret = VL53L1_RdByte(1, &data);
++	uint8_t data;
+ 
+-	if ((ret != PX4_OK) | (data != _device_id.devid_s.address)) {
++	if (VL53L1_RdByte(1, &data) != PX4_OK || data != _device_id.devid_s.address) {
+ 		return -EIO;
+ 	}
+ 
+@@ -299,17 +321,19 @@ int VL53L1X::probe()
+ 
+ void VL53L1X::RunImpl()
+ {
+-
++	const bool openbl = openbl_downward();
+ 	uint8_t dataReady = 0;
+-	VL53L1X_CheckForDataReady(&dataReady);
+ 
+-	if (dataReady == 1) {
+-		collect();
+-	}
++	if (VL53L1X_CheckForDataReady(&dataReady) == PX4_OK) {
++		if (dataReady) {
++			collect(); // advances the ROI when consuming a result
+ 
+-	// Reduce CPU usage
+-	ScheduleDelayed(VL53L1X_DELAY);
++		} else if (openbl) {
++			advance_zone(); // legacy scan also advances between ready indications
++		}
++	}
+ 
++	ScheduleDelayed(openbl ? OPENBL_POLL_US : VL53L1X_DELAY);
+ }
+ 
+ int VL53L1X::init()
+@@ -322,18 +346,14 @@ int VL53L1X::init()
+ 		return PX4_ERROR;
+ 	}
+ 
+-	// Spad width (x) & height (y)
+-	uint8_t x = 8;
+-	uint8_t y = 16;
++	const bool openbl = openbl_downward();
+ 
+-	ret |= VL53L1X_SensorInit();
+-	ret |= VL53L1X_ConfigBig(_distance_mode, VL53L1X_SAMPLE_RATE);
+-	ret |= VL53L1X_SetROI(x, y);
+-	ret |= VL53L1X_SetROICenter(roi_center[_zone_index]);
+-	ret |= VL53L1X_SetInterMeasurementInMs(VL53L1X_INTER_MEAS_MS);
+-	ret |= VL53L1X_StartRanging();
+-
+-	if (ret != PX4_OK) {
++	if (VL53L1X_SensorInit() != PX4_OK
++	    || VL53L1X_ConfigBig(_distance_mode, openbl ? OPENBL_BUDGET_MS : VL53L1X_SAMPLE_RATE) != PX4_OK
++	    || VL53L1X_SetROI(openbl ? 4 : 8, openbl ? 4 : 16) != PX4_OK
++	    || VL53L1X_SetROICenter(openbl ? openbl_roi_center[0] : roi_center[0]) != PX4_OK
++	    || VL53L1X_SetInterMeasurementInMs(openbl ? OPENBL_INTER_MEAS_MS : VL53L1X_INTER_MEAS_MS) != PX4_OK
++	    || VL53L1X_StartRanging() != PX4_OK) {
+ 		perf_count(_comms_errors);
+ 		return PX4_ERROR;
+ 	}
+@@ -491,16 +511,20 @@ int8_t VL53L1X::VL53L1X_SensorInit()
+ 		status |= VL53L1_WrByte(Addr, VL51L1X_DEFAULT_CONFIGURATION[Addr - 0x2D]);
+ 	}
+ 
+-	status |= VL53L1X_StartRanging();
++	if (status != PX4_OK) {
++		return status;
++	}
+ 
+-	while (tmp == 0) {
++	status = VL53L1X_StartRanging();
++
++	while (status == PX4_OK && tmp == 0) {
+ 		status = VL53L1X_CheckForDataReady(&tmp);
+ 	}
+ 
+-	status = VL53L1X_ClearInterrupt();
+-	status = VL53L1X_StopRanging();
+-	status = VL53L1_WrByte(VL53L1_VHV_CONFIG__TIMEOUT_MACROP_LOOP_BOUND, 0x09); /* two bounds VHV */
+-	status = VL53L1_WrByte(0x0B, 0); /* start VHV from the previous temperature */
++	status |= VL53L1X_ClearInterrupt();
++	status |= VL53L1X_StopRanging();
++	status |= VL53L1_WrByte(VL53L1_VHV_CONFIG__TIMEOUT_MACROP_LOOP_BOUND, 0x09); /* two bounds VHV */
++	status |= VL53L1_WrByte(0x0B, 0); /* start VHV from the previous temperature */
+ 	return status;
+ }
+ 
+@@ -524,6 +548,11 @@ int8_t VL53L1X::VL53L1X_CheckForDataReady(uint8_t *isDataReady)
+ 
+ 
+ 	status = VL53L1X_GetInterruptPolarity(&IntPol);
++
++	if (status != PX4_OK) {
++		return status;
++	}
++
+ 	status = VL53L1_RdByte(GPIO__TIO_HV_STATUS, &Temp);
+ 
+ 	/* Read in the register to check if a new value is available */
+@@ -546,8 +575,10 @@ int8_t VL53L1X::VL53L1X_GetInterruptPolarity(uint8_t *pInterruptPolarity)
+ 	int8_t status = 0;
+ 
+ 	status = VL53L1_RdByte(GPIO_HV_MUX__CTRL, &Temp);
+-	Temp = Temp & 0x10;
+-	*pInterruptPolarity = !(Temp >> 4);
++	if (status == PX4_OK) {
++		*pInterruptPolarity = !(Temp & 0x10);
++	}
++
+ 	return status;
+ }
+ 
+@@ -594,10 +625,12 @@ int8_t VL53L1X::VL53L1X_SetInterMeasurementInMs(uint32_t InterMeasMs)
+ 	int8_t status = 0;
+ 
+ 	status = VL53L1_RdWord(VL53L1_RESULT__OSC_CALIBRATE_VAL, &ClockPLL);
++	if (status != PX4_OK) {
++		return status;
++	}
++
+ 	ClockPLL = ClockPLL & 0x3FF;
+-	VL53L1_WrDWord(VL53L1_SYSTEM__INTERMEASUREMENT_PERIOD,
+-		       (uint32_t)(ClockPLL * InterMeasMs * 1.075));
+-	return status;
++	return VL53L1_WrDWord(VL53L1_SYSTEM__INTERMEASUREMENT_PERIOD, (uint32_t)(ClockPLL * InterMeasMs * 1.075));
+ }
+ 
+ /**
+@@ -611,6 +644,11 @@ int8_t VL53L1X::VL53L1X_GetRangeStatus(uint8_t *rangeStatus)
+ 
+ 	*rangeStatus = 255;
+ 	status = VL53L1_RdByte(VL53L1_RESULT__RANGE_STATUS, &RgSt);
++
++	if (status != PX4_OK) {
++		return status;
++	}
++
+ 	RgSt = RgSt & 0x1F;
+ 
+ 	if (RgSt < 24) {
+@@ -727,8 +765,8 @@ int8_t VL53L1X::VL53L1X_ConfigBig(uint16_t DM, uint16_t TimingBudgetInMs)
+ 			break;
+ 
+ 		case 100:
+-			VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_A_HI, 0x01CC);
+-			VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_B_HI, 0x01EA);
++			status |= VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_A_HI, 0x01CC);
++			status |= VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_B_HI, 0x01EA);
+ 			break;
+ 
+ 		case 200:
+diff --git a/src/drivers/distance_sensor/vl53l1x/vl53l1x.hpp b/src/drivers/distance_sensor/vl53l1x/vl53l1x.hpp
+index 52745457d7c812be5ae46dac216b7d3494d3d4f9..71c74e16b76059ef1425567e9766273ead001a6b 100644
+--- a/src/drivers/distance_sensor/vl53l1x/vl53l1x.hpp
++++ b/src/drivers/distance_sensor/vl53l1x/vl53l1x.hpp
+@@ -111,6 +111,7 @@ public:
+ 		HardwareFail = 5,
+ 		Wraparound = 7,
+ 		ProcessingFail  = 8,
++		LegacyDiscard = 13, // translated status discarded by the Openbl rangefinder
+ 		RoiOutOfBounds = 14
+ 	};
+ 	~VL53L1X() override;
+@@ -141,6 +142,8 @@ public:
+ 
+ private:
+ 	int probe() override;
++	bool openbl_downward() const;
++	int advance_zone();
+ 
+ 	/**
+ 	 * Collects the most recent sensor measurement data from the i2c bus.
+diff --git a/src/drivers/imu/invensense/icm42605/ICM42605.cpp b/src/drivers/imu/invensense/icm42605/ICM42605.cpp
+index 4e7b980f85e6627313f91e0f70be937c15ee6ce5..592f194c66cc5947c3ab58972897bca4cb806613 100644
+--- a/src/drivers/imu/invensense/icm42605/ICM42605.cpp
++++ b/src/drivers/imu/invensense/icm42605/ICM42605.cpp
+@@ -40,6 +40,16 @@ static constexpr int16_t combine(uint8_t msb, uint8_t lsb)
+ 	return (msb << 8u) | lsb;
+ }
+ 
++static constexpr bool supported_whoami(uint8_t whoami)
++{
++#if defined(CONFIG_ARCH_BOARD_OPENBL_H743) || defined(CONFIG_ARCH_BOARD_OPENBL_H743FP)
++	// Accept the alternate part only with the existing ICM42605 configuration and FIFO format.
++	return whoami == WHOAMI || whoami == WHOAMI_42688P;
++#else
++	return whoami == WHOAMI;
++#endif
++}
++
+ ICM42605::ICM42605(const I2CSPIDriverConfig &config) :
+ 	SPI(config),
+ 	I2CSPIDriver(config),
+@@ -115,7 +125,7 @@ int ICM42605::probe()
+ 
+ 		uint8_t whoami = RegisterRead(Register::BANK_0::WHO_AM_I);
+ 
+-		if (whoami == WHOAMI) {
++		if (supported_whoami(whoami)) {
+ 			return PX4_OK;
+ 		}
+ 
+@@ -140,7 +150,7 @@ void ICM42605::RunImpl()
+ 		break;
+ 
+ 	case STATE::WAIT_FOR_RESET:
+-		if ((RegisterRead(Register::BANK_0::WHO_AM_I) == WHOAMI)
++		if (supported_whoami(RegisterRead(Register::BANK_0::WHO_AM_I))
+ 		    && (RegisterRead(Register::BANK_0::DEVICE_CONFIG) == 0x00)
+ 		    && (RegisterRead(Register::BANK_0::INT_STATUS) & INT_STATUS_BIT::RESET_DONE_INT)) {
+ 
+diff --git a/src/drivers/imu/invensense/icm42605/InvenSense_ICM42605_registers.hpp b/src/drivers/imu/invensense/icm42605/InvenSense_ICM42605_registers.hpp
+index 4a4080feda86d8e38e044d78754eb65b4c011c04..f8c8be5831255f43f28510806419e09c77741d23 100644
+--- a/src/drivers/imu/invensense/icm42605/InvenSense_ICM42605_registers.hpp
++++ b/src/drivers/imu/invensense/icm42605/InvenSense_ICM42605_registers.hpp
+@@ -58,6 +58,7 @@ static constexpr uint32_t SPI_SPEED = 24 * 1000 * 1000; // 24 MHz SPI
+ static constexpr uint8_t DIR_READ = 0x80;
+ 
+ static constexpr uint8_t WHOAMI = 0x42;
++static constexpr uint8_t WHOAMI_42688P = 0x47;
+ 
+ static constexpr float TEMPERATURE_SENSITIVITY = 132.48f; // LSB/C
+ static constexpr float TEMPERATURE_OFFSET = 25.f; // C

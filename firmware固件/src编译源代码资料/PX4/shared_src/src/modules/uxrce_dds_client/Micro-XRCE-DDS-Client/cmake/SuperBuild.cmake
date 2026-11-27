@@ -27,9 +27,13 @@ if(NOT UCLIENT_BUILD_MICROCDR)
 endif()
 
 if(NOT microcdr_FOUND)
+    set(_openbl_microcdr_repository "https://github.com/eProsima/Micro-CDR.git")
+    if(DEFINED ENV{OPENBL_MICROCDR_CACHE} AND NOT "$ENV{OPENBL_MICROCDR_CACHE}" STREQUAL "")
+        set(_openbl_microcdr_repository "$ENV{OPENBL_MICROCDR_CACHE}")
+    endif()
     ExternalProject_Add(microcdr
         GIT_REPOSITORY
-            $ENV{HOME}/gitcache/microcdr
+            ${_openbl_microcdr_repository}
         GIT_TAG
             ${_microcdr_tag}
         PREFIX

@@ -99,9 +99,10 @@
 #define INTERFACE_USART_CONFIG         "/dev/ttyS0,115200"
 #define BOOT_DELAY_ADDRESS             0x000001a0
 #define BOARD_TYPE                     18848
-#define _FLASH_KBYTES                  (*(uint32_t *)0x1FF1E880)
-#define BOARD_FLASH_SECTORS            (15)
-#define BOARD_FLASH_SIZE               (_FLASH_KBYTES * 1024)
+#define _FLASH_KBYTES                  ((uint32_t)(uint16_t)(*(volatile const uint32_t *)0x1FF1E880u))
+#define BOARD_FLASH_SECTORS            (14) /* sector 15 is reserved for parameters */
+#define BOARD_FLASH_SIZE               (_FLASH_KBYTES * 1024u)
+#define OPENBL_H7_CHECK_ERASE_BLOCK
 
 #define OSC_FREQ                       8
 
@@ -117,7 +118,7 @@
 #endif
 
 #if !defined(APP_RESERVATION_SIZE)
-#  define APP_RESERVATION_SIZE 0
+#  define APP_RESERVATION_SIZE (128u * 1024u)
 #endif
 
 #if !defined(BOARD_FIRST_FLASH_SECTOR_TO_ERASE)

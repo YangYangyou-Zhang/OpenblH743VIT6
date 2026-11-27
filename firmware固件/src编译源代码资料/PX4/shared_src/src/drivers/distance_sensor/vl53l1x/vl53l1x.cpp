@@ -37,29 +37,15 @@
 #include "vl53l1x.hpp"
 #include <px4_platform_common/module.h>
 
-#define VL53L1X_DELAY                          20000   // delay to reduce CPU usage (us)
-#define VL53L1X_SAMPLE_RATE                    100  // ms, default
-#define VL53L1X_INTER_MEAS_MS				           110 // ms
+#define VL53L1X_DELAY                          50000   // delay to reduce CPU usage (us)
+#define VL53L1X_SAMPLE_RATE                    200  // ms, default
+#define VL53L1X_INTER_MEAS_MS				           250 // ms
 #define VL53L1X_SHORT_RANGE			            1  // sub-2 meter distance mode
 #define VL53L1X_LONG_RANGE			            2  // sub-4 meter distance mode
-#define VL53L1X_RANGE_STATUS_OUT_OF_BOUNDS     13 // region of interest out of bounds error
-#define VL53L1X_RANGE_STATUS_OK                 0 // range status ok
-#define VL53L1X_ROI_FAR_RIGHT                 247 // ROI far right of optical center
-#define VL53L1X_ROI_MID_RIGHT                 215 // ROI middle right of optical center
-#define VL53L1X_ROI_CENTER_LEFT               183 // ROI optical center left
+#define VL53L1X_ROI_MID_RIGHT                 231 // ROI middle right of optical center
 #define VL53L1X_ROI_MID_LEFT                  167 // ROI middle left of optical center
-#define VL53L1X_ROI_FAR_LEFT                  151 // ROI far left of optical center
-#define VL53L1X_ROI_FAR_RIGHT_LO               10 // ROI far right lo
-#define VL53L1X_ROI_MID_RIGHT_LO               42 // ROI middle right of optical center
-#define VL53L1X_ROI_CENTER_LEFT_LO             74 // ROI optical center left lo
-#define VL53L1X_ROI_MID_LEFT_LO                90 // ROI middle left of optical center
-#define VL53L1X_ROI_FAR_LEFT_LO               106 // ROI far left lo
-#define VL53L1X_ROI_FAR_RIGHT_HI              243 // ROI far right hi
-#define VL53L1X_ROI_MID_RIGHT_HI              211 // ROI middle right of optical center
-#define VL53L1X_ROI_CENTER_LEFT_HI            179 // ROI optical center left hi
-#define VL53L1X_ROI_MID_LEFT_HI               163 // ROI middle left of optical center
-#define VL53L1X_ROI_FAR_LEFT_HI               147 // ROI far left hi
 
+using namespace matrix;
 /* ST */
 const uint8_t VL51L1X_DEFAULT_CONFIGURATION[] = {
 	0x00, /* 0x2d : set bit 2 and 5 to 1 for fast plus mode (1MHz I2C), else don't touch */
@@ -164,7 +150,38 @@ static const uint8_t status_rtn[24] = { 255, 255, 255, 5, 2, 4, 1, 7, 3, 0,
 
 // ROI array assignment
 
-uint8_t roi_center[] = {VL53L1X_ROI_FAR_RIGHT, VL53L1X_ROI_MID_RIGHT, VL53L1X_ROI_CENTER_LEFT, VL53L1X_ROI_MID_LEFT, VL53L1X_ROI_FAR_LEFT, VL53L1X_ROI_FAR_RIGHT_LO, VL53L1X_ROI_MID_RIGHT_LO, VL53L1X_ROI_CENTER_LEFT_LO,  VL53L1X_ROI_MID_LEFT_LO, VL53L1X_ROI_FAR_LEFT_LO, VL53L1X_ROI_FAR_RIGHT_HI, VL53L1X_ROI_MID_RIGHT_HI, VL53L1X_ROI_CENTER_LEFT_HI, VL53L1X_ROI_MID_LEFT_HI, VL53L1X_ROI_FAR_LEFT_HI};
+static constexpr uint8_t roi_center[] = {VL53L1X_ROI_MID_RIGHT, VL53L1X_ROI_MID_LEFT};
+
+// Openbl 4 x 4 SPAD scan: right to left, middle row, then low and high rows.
+static constexpr uint8_t openbl_roi_center[] = {
+	247, 215, 183, 167, 151,
+	10, 42, 74, 90, 106,
+	243, 211, 179, 163, 147
+};
+static constexpr unsigned OPENBL_POLL_US = 20000;
+static constexpr unsigned OPENBL_BUDGET_MS = 100;
+static constexpr unsigned OPENBL_INTER_MEAS_MS = 110;
+
+bool VL53L1X::openbl_downward() const
+{
+#if defined(CONFIG_ARCH_BOARD_OPENBL_H743) || defined(CONFIG_ARCH_BOARD_OPENBL_H743FP)
+	return _sensor_orientation == distance_sensor_s::ROTATION_DOWNWARD_FACING;
+#else
+	return false;
+#endif
+}
+
+int VL53L1X::advance_zone()
+{
+	const uint8_t next = (_zone_index + 1) % _zone_limit;
+	const int ret = VL53L1X_SetROICenter(openbl_downward() ? openbl_roi_center[next] : roi_center[next]);
+
+	if (ret == PX4_OK) {
+		_zone_index = next;
+	}
+
+	return ret;
+}
 
 VL53L1X::VL53L1X(const I2CSPIDriverConfig &config) :
 	I2C(config),
@@ -173,6 +190,8 @@ VL53L1X::VL53L1X(const I2CSPIDriverConfig &config) :
 {
 	// Set distance mode (1 for ~2m ranging, 2 for ~4m ranging
 	_distance_mode = VL53L1X_LONG_RANGE;
+
+	_sensor_orientation = config.rotation;
 	// VL53L1X typical range 0-4 meters with 27 degree field of view
 	_px4_rangefinder.set_min_distance(0.f);
 
@@ -186,10 +205,11 @@ VL53L1X::VL53L1X(const I2CSPIDriverConfig &config) :
 	_px4_rangefinder.set_fov(math::radians(27.f));
 
 	// Zone limits
-	_zone_limit = sizeof(roi_center) / sizeof(uint8_t);
+	_zone_limit = openbl_downward() ? sizeof(openbl_roi_center) : sizeof(roi_center);
 
 	// Zone index
 	_zone_index = 0;
+
 	// Allow 3 retries as the device typically misses the first measure attempts.
 	I2C::_retries = 3;
 
@@ -205,39 +225,76 @@ VL53L1X::~VL53L1X()
 
 int VL53L1X::collect()
 {
-	uint8_t ret = 0;
-	uint8_t rangeStatus = VL53L1X_RANGE_STATUS_OK;
+	uint8_t mapped_status = 255;
 	uint16_t distance_mm = 0;
-
+	static constexpr float DOWNWARD_FACING_THETA = -1.57f;
+	static constexpr float RIGHT_PSI = 0.117809725;
+	static constexpr float LEFT_PSI = -0.117809725;
 	perf_begin(_sample_perf);
 
+	if (VL53L1X_GetRangeStatus(&mapped_status) != PX4_OK) {
+		perf_end(_sample_perf);
+		return PX4_ERROR;
+	}
+
+	const auto range_status = static_cast<RangeStatus>(mapped_status);
+	const bool openbl = openbl_downward();
+	const bool discard = range_status == RangeStatus::RoiOutOfBounds || (openbl && range_status == RangeStatus::LegacyDiscard);
+
+	if (discard && !openbl) {
+		perf_count(_comms_errors);
+		perf_end(_sample_perf);
+		return PX4_ERROR;
+	}
+
 	const hrt_abstime timestamp_sample = hrt_absolute_time();
-
-	ret = VL53L1X_GetRangeStatus(&rangeStatus);
-
-	// ST range status: 0 = valid measurement, non-zero = fault/warning
-	const int8_t quality = (rangeStatus == VL53L1X_RANGE_STATUS_OK) ? 100 : 0;
-
-	if ((ret != PX4_OK) | (rangeStatus == VL53L1X_RANGE_STATUS_OUT_OF_BOUNDS)) {
-		perf_count(_comms_errors);
-		perf_end(_sample_perf);
-		return PX4_ERROR;
-	}
-
-	ret = VL53L1X_GetDistance(&distance_mm);
-	ret |= VL53L1X_ClearInterrupt();
-
-	if (ret != PX4_OK) {
-		perf_count(_comms_errors);
-		perf_end(_sample_perf);
-		return PX4_ERROR;
-	}
-
+	int ret = discard ? PX4_OK : VL53L1X_GetDistance(&distance_mm);
+	ret |= VL53L1X_ClearInterrupt(); // acknowledge even a discarded measurement
+	ret |= advance_zone();
 	perf_end(_sample_perf);
 
-	float distance_m = distance_mm / 1000.f;
+	if (ret != PX4_OK || discard) {
+		return PX4_ERROR;
+	}
 
-	_px4_rangefinder.update(timestamp_sample, distance_m, quality);
+	const float distance_m = distance_mm / 1000.f;
+	const int8_t quality = range_status == RangeStatus::Ok ? 100 : 0;
+
+	if (openbl) {
+		// The 20 ms scan is not synchronized to the 110 ms measurement period.
+		// Use the configured mounting orientation, not a quaternion for the next ROI.
+		_px4_rangefinder.update(timestamp_sample, distance_m, quality);
+		return PX4_OK;
+	}
+
+	float psi = 0.f;
+	float theta = 0.f;
+
+	if (_sensor_orientation == distance_sensor_s::ROTATION_DOWNWARD_FACING) {
+		theta = DOWNWARD_FACING_THETA;
+	}
+
+	float phi = 0.f;
+
+	switch (roi_center[_zone_index]) {
+
+	case VL53L1X_ROI_MID_RIGHT:
+		psi = RIGHT_PSI; // Approximately 7 degrees;
+		break;
+
+	case VL53L1X_ROI_MID_LEFT:
+		psi = LEFT_PSI;
+		break;
+
+	default:
+		break;
+	}
+
+	Quaternionf quat_e = Eulerf(phi, theta, psi);
+
+	float dist_q[] {quat_e(0), quat_e(1), quat_e(2), quat_e(3)};
+
+	_px4_rangefinder.update(timestamp_sample, distance_m, quality, dist_q);
 
 	return PX4_OK;
 }
@@ -251,10 +308,9 @@ void VL53L1X::print_status()
 
 int VL53L1X::probe()
 {
-	uint8_t ret, data;
-	ret = VL53L1_RdByte(1, &data);
+	uint8_t data;
 
-	if ((ret != PX4_OK) | (data != _device_id.devid_s.address)) {
+	if (VL53L1_RdByte(1, &data) != PX4_OK || data != _device_id.devid_s.address) {
 		return -EIO;
 	}
 
@@ -265,21 +321,19 @@ int VL53L1X::probe()
 
 void VL53L1X::RunImpl()
 {
-
+	const bool openbl = openbl_downward();
 	uint8_t dataReady = 0;
 
-	VL53L1X_CheckForDataReady(&dataReady);
+	if (VL53L1X_CheckForDataReady(&dataReady) == PX4_OK) {
+		if (dataReady) {
+			collect(); // advances the ROI when consuming a result
 
-	if (dataReady == 1) {
-		collect();
+		} else if (openbl) {
+			advance_zone(); // legacy scan also advances between ready indications
+		}
 	}
 
-	// Reduce CPU usage
-	ScheduleDelayed(VL53L1X_DELAY);
-	// zone modulus increment
-	_zone_index = (_zone_index + 1) % _zone_limit;
-	// Set the ROI center based on zone incrementation
-	VL53L1X_SetROICenter(roi_center[_zone_index]);
+	ScheduleDelayed(openbl ? OPENBL_POLL_US : VL53L1X_DELAY);
 }
 
 int VL53L1X::init()
@@ -292,20 +346,14 @@ int VL53L1X::init()
 		return PX4_ERROR;
 	}
 
-	// Spad width (x) & height (y)
+	const bool openbl = openbl_downward();
 
-	uint8_t x = 4;
-	uint8_t y = 4;
-
-
-	ret |= VL53L1X_SensorInit();
-	ret |= VL53L1X_ConfigBig(_distance_mode, VL53L1X_SAMPLE_RATE);
-	ret |= VL53L1X_SetROI(x, y);
-	ret |= VL53L1X_SetROICenter(roi_center[_zone_index]);
-	ret |= VL53L1X_SetInterMeasurementInMs(VL53L1X_INTER_MEAS_MS);
-	ret |= VL53L1X_StartRanging();
-
-	if (ret != PX4_OK) {
+	if (VL53L1X_SensorInit() != PX4_OK
+	    || VL53L1X_ConfigBig(_distance_mode, openbl ? OPENBL_BUDGET_MS : VL53L1X_SAMPLE_RATE) != PX4_OK
+	    || VL53L1X_SetROI(openbl ? 4 : 8, openbl ? 4 : 16) != PX4_OK
+	    || VL53L1X_SetROICenter(openbl ? openbl_roi_center[0] : roi_center[0]) != PX4_OK
+	    || VL53L1X_SetInterMeasurementInMs(openbl ? OPENBL_INTER_MEAS_MS : VL53L1X_INTER_MEAS_MS) != PX4_OK
+	    || VL53L1X_StartRanging() != PX4_OK) {
 		perf_count(_comms_errors);
 		return PX4_ERROR;
 	}
@@ -463,16 +511,20 @@ int8_t VL53L1X::VL53L1X_SensorInit()
 		status |= VL53L1_WrByte(Addr, VL51L1X_DEFAULT_CONFIGURATION[Addr - 0x2D]);
 	}
 
-	status |= VL53L1X_StartRanging();
+	if (status != PX4_OK) {
+		return status;
+	}
 
-	while (tmp == 0) {
+	status = VL53L1X_StartRanging();
+
+	while (status == PX4_OK && tmp == 0) {
 		status = VL53L1X_CheckForDataReady(&tmp);
 	}
 
-	status = VL53L1X_ClearInterrupt();
-	status = VL53L1X_StopRanging();
-	status = VL53L1_WrByte(VL53L1_VHV_CONFIG__TIMEOUT_MACROP_LOOP_BOUND, 0x09); /* two bounds VHV */
-	status = VL53L1_WrByte(0x0B, 0); /* start VHV from the previous temperature */
+	status |= VL53L1X_ClearInterrupt();
+	status |= VL53L1X_StopRanging();
+	status |= VL53L1_WrByte(VL53L1_VHV_CONFIG__TIMEOUT_MACROP_LOOP_BOUND, 0x09); /* two bounds VHV */
+	status |= VL53L1_WrByte(0x0B, 0); /* start VHV from the previous temperature */
 	return status;
 }
 
@@ -496,6 +548,11 @@ int8_t VL53L1X::VL53L1X_CheckForDataReady(uint8_t *isDataReady)
 
 
 	status = VL53L1X_GetInterruptPolarity(&IntPol);
+
+	if (status != PX4_OK) {
+		return status;
+	}
+
 	status = VL53L1_RdByte(GPIO__TIO_HV_STATUS, &Temp);
 
 	/* Read in the register to check if a new value is available */
@@ -518,8 +575,10 @@ int8_t VL53L1X::VL53L1X_GetInterruptPolarity(uint8_t *pInterruptPolarity)
 	int8_t status = 0;
 
 	status = VL53L1_RdByte(GPIO_HV_MUX__CTRL, &Temp);
-	Temp = Temp & 0x10;
-	*pInterruptPolarity = !(Temp >> 4);
+	if (status == PX4_OK) {
+		*pInterruptPolarity = !(Temp & 0x10);
+	}
+
 	return status;
 }
 
@@ -566,10 +625,12 @@ int8_t VL53L1X::VL53L1X_SetInterMeasurementInMs(uint32_t InterMeasMs)
 	int8_t status = 0;
 
 	status = VL53L1_RdWord(VL53L1_RESULT__OSC_CALIBRATE_VAL, &ClockPLL);
+	if (status != PX4_OK) {
+		return status;
+	}
+
 	ClockPLL = ClockPLL & 0x3FF;
-	VL53L1_WrDWord(VL53L1_SYSTEM__INTERMEASUREMENT_PERIOD,
-		       (uint32_t)(ClockPLL * InterMeasMs * 1.075));
-	return status;
+	return VL53L1_WrDWord(VL53L1_SYSTEM__INTERMEASUREMENT_PERIOD, (uint32_t)(ClockPLL * InterMeasMs * 1.075));
 }
 
 /**
@@ -583,6 +644,11 @@ int8_t VL53L1X::VL53L1X_GetRangeStatus(uint8_t *rangeStatus)
 
 	*rangeStatus = 255;
 	status = VL53L1_RdByte(VL53L1_RESULT__RANGE_STATUS, &RgSt);
+
+	if (status != PX4_OK) {
+		return status;
+	}
+
 	RgSt = RgSt & 0x1F;
 
 	if (RgSt < 24) {
@@ -699,8 +765,8 @@ int8_t VL53L1X::VL53L1X_ConfigBig(uint16_t DM, uint16_t TimingBudgetInMs)
 			break;
 
 		case 100:
-			VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_A_HI, 0x01CC);
-			VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_B_HI, 0x01EA);
+			status |= VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_A_HI, 0x01CC);
+			status |= VL53L1_WrWord(RANGE_CONFIG__TIMEOUT_MACROP_B_HI, 0x01EA);
 			break;
 
 		case 200:

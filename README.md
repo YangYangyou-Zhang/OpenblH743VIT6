@@ -22,7 +22,7 @@ Click an image for full resolution. Connector-to-UART tables:
 
 ## Highlights
 
-- STM32H743VIT6, **Board ID 18848**, shares the **APM bootloader** (no proprietary bootloader required)
+- STM32H743VIT6, **Board ID 18848**; the ArduPilot target uses the **APM bootloader**, while the PX4 targets ship a board-specific **PX4 bootloader** — both occupy `0x08000000`
 - Two onboard MPU6500 IMUs; each of the three IMU chip-select positions (PB12 / PD7 / PD5)
   also accepts an **ICM-42605** or **ICM-42688-P**
 - SPL06 barometer, QMC5883P compass, AT7456E OSD, microSD, CAN/UAVCAN, USB
@@ -60,18 +60,48 @@ engineering project (VIT6 + MINI) is included as
 
 | Family | Version | Targets | Notes |
 |---|---|---|---|
-| PX4 | v1.17.0 | `openbl_h743_default`, `openbl_h743_dds`, `openbl_h743fp_default`, `openbl_h743fp_dds` | `default` = CAN/UAVCAN, `dds` = uXRCE-DDS; `h743` = parameters on SD card, `h743fp` = parameters in internal flash |
+| PX4 | v1.18.0 | `openbl_h743_default`, `openbl_h743_dds`, `openbl_h743fp_default`, `openbl_h743fp_dds` | `default` = CAN/UAVCAN, `dds` = uXRCE-DDS; `h743` = parameters on SD card, `h743fp` = parameters in internal flash; `openbl_h743fp_default` has no in-app bootloader update |
 | ArduPilot | Copter 4.7.1 / Plane 4.7.1 | `arducopter`, `arduplane`, bootloader | board hwdef under `firmware固件/src编译源代码资料/APM/` |
 | Betaflight | 4.5.3 | single target | configuration under `firmware固件/src编译源代码资料/Betafight/` |
 | INAV | 9.0.1 | single target | configuration under `firmware固件/src编译源代码资料/INAV/` |
 
 Prebuilt firmware is in [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/).
-PX4 merged hex files include the bootloader and are flashed with ST-Link; `.px4` files can be
-flashed from QGC.
 
-> **Bootloader note**: PX4 and ArduPilot use the shared APM bootloader. The Betaflight and INAV
-> targets are linked for direct flashing from `0x08000000` and **do not preserve the APM
-> bootloader** — reflash the bootloader when switching back to PX4/ArduPilot.
+PX4 files come in three forms: `.px4` is the application only (flash from QGC); `.hex` and
+`*-merged.bin` both contain the bootloader at `0x08000000` plus the application at `0x08020000`
+(use ST-Link/OpenOCD, and write the merged BIN at `0x08000000`). The standalone
+`openblh743_bootloader_1.18.0.bin` / `openblh743fp_bootloader_1.18.0.bin` are the two loaders.
+
+> **Bootloader note**: ArduPilot uses the **APM bootloader**. PX4 ships its **own board-specific
+> PX4 bootloader**, so flashing a PX4 merged image replaces the APM bootloader — reflash the APM
+> bootloader before returning to ArduPilot. Betaflight and INAV are linked from `0x08000000` and
+> overwrite whichever bootloader is installed.
+>
+> **SD and FP loaders are not interchangeable.** Both report board ID `18848`, but the FP loader
+> limits normal application updates to sectors 1–14 so the last 128 KiB (`0x081E0000`–`0x081FFFFF`)
+> stays reserved for parameters. Do not identify a loader by board ID or file size.
+
+### PX4 v1.18.0 (2026-11-27)
+
+- All four targets rebuilt from the official [PX4 v1.18.0 stable tag](https://github.com/PX4/PX4-Autopilot/releases/tag/v1.18.0)
+  (`935addf1d6`), ARM GCC 10.2.1. These are Openbl builds of the stable tag, not upstream binaries.
+- `openbl_h743fp_default` needed 1,850,524 B against a 1,835,008 B application area, i.e. 15,516 B
+  over. Only that target drops the in-app bootloader updater (`bl_update` / `SYS_BL_UPDATE`),
+  which frees 40,640 B and leaves 25,124 B. CAN, flight controllers, sensors and gyro FFT are
+  retained, and its merged HEX still contains the FP loader.
+- New board-specific loaders for SD and FP (41,264 B each); the FP loader limits normal
+  application updates to sectors 1–14.
+- The H7 bootloader now blank-checks the whole target sector before erasing; upstream checked a
+  32-byte program page, which could skip a partly used sector.
+- VL53L1X keeps the downward-facing 20 ms poll / 100 ms budget / 110 ms inter-measurement profile
+  and passes the v1.18 quality field; ICM-42605 still accepts `WHO_AM_I` `0x47`; uXRCE-DDS stays
+  on v2.
+- Application sizes: `default` 1,850,392 B, `dds` 1,764,792 B, `fp_dds` 1,768,684 B,
+  `fp_default` 1,809,884 B.
+- **Bench status:** the project owner flashed the four applications and both loaders on hardware
+  and reported them working (2026-11-27). This is a report from the board owner, not an
+  independent bench record in this repository; re-check QGC updates, parameter persistence and
+  ST-Link recovery on any new unit.
 
 ## Repository layout
 

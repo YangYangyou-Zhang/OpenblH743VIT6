@@ -4,7 +4,8 @@
 
 - 定制飞控，主控 **STM32H743VIT6**，**Board ID = 18848**。
 - 硬件从 MicoAir743v2 改来，跑 **PX4 固件**。
-- 与 ArduPilot 共用 **APM bootloader**（PX4 自带的 NuttX bootloader 会损坏 flash，已弃用）。
+- 使用本板专用的 **PX4 bootloader**（`0x08000000`），**不是** APM bootloader；刷 PX4 合并镜像会替换
+  ArduPilot 使用的 APM bootloader。原生 PX4 NuttX bootloader 会损坏本板 flash，未采用。
 
 传感器：
 
@@ -48,9 +49,10 @@ icm42605 start -s -b 2 -c 12 -R <旋转>   # PB12
 
 ## 本地对 PX4 公共代码的改动
 
-除板级目录 `boards/openbl/` 外，这棵源码树还包含三处对 **PX4 公共代码**的本地修改。
+除板级目录 `boards/openbl/` 外，这棵源码树还包含四处对 **PX4 公共代码**的本地修改。
 它们不在上游，`git pull` / `git checkout` 会覆盖，升级前请先备份。
-这三处修改后的文件已收录在 `../shared_src/`（目录结构与 PX4 源码树一致），可直接覆盖到对应位置。
+这四处修改后的文件已收录在 `../shared_src/`（目录结构与 PX4 源码树一致），可直接覆盖到对应位置；
+单项补丁另放在 `../patches/`，便于对照上游。
 
 ### 1. VL53L1X 激光测距驱动
 
@@ -77,15 +79,19 @@ icm42605 start -s -b 2 -c 12 -R <旋转>   # PB12
 
 文件：`src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client/cmake/SuperBuild.cmake`
 
-`GIT_REPOSITORY` 由硬编码的 build 目录改为 `$ENV{HOME}/gitcache/microcdr`（Micro-CDR v2.0.1
-的本地克隆），否则清理 build 后编译 dds 目标会因 `Failed to clone repository` 失败。
-缓存可以这样创建：
+`GIT_REPOSITORY` 不再写死某台机器的 build 目录：默认仍指向上游
+`https://github.com/eProsima/Micro-CDR.git`；设置环境变量 `OPENBL_MICROCDR_CACHE` 可改指本地镜像，
+适合离线编译。版本仍由客户端锁定的 Micro-CDR **v2.0.1** 决定。可这样准备镜像并启用：
 
 ```bash
 git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/microcdr
 ```
 
-或者把路径改成你自己的副本。**这是子模块内的改动，`git submodule update` 会冲掉。**
+```bash
+export OPENBL_MICROCDR_CACHE=$HOME/gitcache/microcdr
+```
+
+**这是子模块内的改动，`git submodule update` 会冲掉。**
 
 ### 3. ICM-42605 驱动兼容 ICM-42688-P
 
@@ -101,6 +107,18 @@ git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/m
 
 **这是兼容性 hack，不是原生驱动。** 飞行前必须台架验证加速度计/陀螺数据（重力轴 1 g、静止零偏、
 旋转方向）。补丁文件已放入 `../shared_src/`；`git pull` / `git checkout` 会覆盖它们。
+
+### 4. H7 引导擦除前的扇区空白检查
+
+文件：`platforms/nuttx/src/bootloader/stm/stm32_common/main.c`（补丁见 `../patches/0001-openbl-h7-blank-check.patch`）
+
+上游的 `flash_func_erase_sector()` 在 H7 上把**128 KB 擦除块号**传给了 NuttX 的
+`up_progmem_ispageerased()`，而后者检查的是 32 字节编程页，位置完全对不上。结果：某扇区只有
+少量数据时可能被误判为“已空”而跳过擦除，随后的整体空白校验失败，整个升级中止。本改动在
+已通过边界检查的目标扇区内逐字检查整块，全空才跳过；`force`（强制擦除）路径不变。
+
+用于四种应用与两套引导的 1.18 构建都在内；不影响其他芯片。
+
 
 ## 编译
 
@@ -120,7 +138,9 @@ git clone --branch v2.0.1 https://github.com/eProsima/Micro-CDR.git ~/gitcache/m
    - `build/openbl_h743_<label>/openbl_h743_<label>.px4`
    - `build/openbl_h743_<label>/openbl_h743_<label>.bin`
 
-> 本地归档命名：`<target>_1.17.0.hex`（已合并 bootloader）/ `<target>_1.17.0.px4`。
+> 本地归档命名：`<target>_1.18.0.px4`（仅应用，QGC 用）；`<target>_1.18.0.hex` 与
+> `<target>_1.18.0-merged.bin` 含 `0x08000000` 的引导和 `0x08020000` 的应用
+> （ST-Link/OpenOCD；合并 BIN 写入地址为 `0x08000000`）。
 
 ## 合并 bootloader + 固件（merged hex）
 
@@ -209,7 +229,7 @@ cat /tmp/fw.hex >> openbl_h743_merged.hex
   - PWM 9-10 = TIM15：PE5/PE6
   - PWM 11 = TIM3 CH4：PB1
   - PWM 12 = TIM3 CH3：PB0
-- **flash 上限 1920KB**：CAN（UAVCAN）约 142KB、DDS（UXRCE_DDS）约 65KB，两者不能同时启用。主板带 CAN、DDS 变体带 DDS。当前占用（含固定翼/VTOL 模块、可选 ICM-42605 驱动与全部 14 个磁罗盘驱动）：default **93.22%**（1,832,884 B，余量约 130 KB）、dds **89.20%**（1,753,708 B，余量约 207 KB）。为容纳 `fw_mode_manager` + `fw_lat_lon_control`（约 45 KB），已关闭 `SYSTEMCMDS_TESTS`、`GNSS_SEPTENTRIO`、`LOCAL_POSITION_ESTIMATOR`、`COMMON_TELEMETRY`、`TAP_ESC`、`DRIVERS_SMART_BATTERY_BATMON`；CAN 版另关 `UXRCE_DDS_CLIENT`。着陆目标估计器（`landing_target_estimator`）保留，供后续机载电脑做精确着陆。
+- **flash 上限 1920KB**：CAN（UAVCAN）约 142KB、DDS（UXRCE_DDS）约 65KB，两者不能同时启用。主板带 CAN、DDS 变体带 DDS。当前占用（含固定翼/VTOL 模块、可选 ICM-42605 驱动与全部 14 个磁罗盘驱动）：default **94.12%**（1,850,392 B，余量约 113 KB）、dds **89.76%**（1,764,792 B，余量约 197 KB）。为容纳 `fw_mode_manager` + `fw_lat_lon_control`（约 45 KB），已关闭 `SYSTEMCMDS_TESTS`、`GNSS_SEPTENTRIO`、`LOCAL_POSITION_ESTIMATOR`、`COMMON_TELEMETRY`、`TAP_ESC`、`DRIVERS_SMART_BATTERY_BATMON`；CAN 版另关 `UXRCE_DDS_CLIENT`。着陆目标估计器（`landing_target_estimator`）保留，供后续机载电脑做精确着陆。
 
 ---
 
