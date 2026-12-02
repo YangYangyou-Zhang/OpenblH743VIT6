@@ -61,7 +61,7 @@
 | Betaflight | 4.5.3 | 单一目标 | 配置在 `firmware固件/src编译源代码资料/Betafight/` |
 | INAV | 9.0.1 | 单一目标 | 配置在 `firmware固件/src编译源代码资料/INAV/` |
 
-预编译固件在 [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/)。
+预编译固件以 **[GitHub Releases](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases)** 发布（镜像：[Gitee 发行版](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases)）。固件二进制不入 git，各版本下载索引见 [`firmware固件/built已编译固件/README.md`](firmware固件/built已编译固件/README.md)。
 
 PX4 有三种文件：`.px4` 只含应用（QGC 烧录）；`.hex` 与 `*-merged.bin` 都含 `0x08000000` 的引导
 和 `0x08020000` 的应用（用 ST-Link/OpenOCD，合并 BIN 的写入地址是 `0x08000000`）。单独的
@@ -97,7 +97,7 @@ PX4 有三种文件：`.px4` 只含应用（QGC 烧录）；`.hex` 与 `*-merged
 |---|---|
 | [`Circuit_diagram电路图/`](Circuit_diagram电路图/) | 原理图（PDF）、PCB Gerber、BOM、坐标文件、立创EDA专业版工程（VIT6 与 MINI） |
 | [`STL图纸/`](STL图纸/) | 结构件 3D 模型与钢网框 |
-| [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/) | PX4 / ArduPilot / Betaflight / INAV 预编译固件 |
+| [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/) | 固件下载索引——二进制以 [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases) / [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases) Releases 发布，不入 git |
 | [`firmware固件/src编译源代码资料/`](firmware固件/src编译源代码资料/) | PX4 板级源码、ArduPilot hwdef、Betaflight/INAV 配置、编译说明 |
 | [`param参数/`](param参数/) | INA238（DPM238）电流计的 SD 卡参数包 |
 | [`PPT/`](PPT/) | 接口映射文档与四张标注图 |

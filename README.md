@@ -65,7 +65,7 @@ engineering project (VIT6 + MINI) is included as
 | Betaflight | 4.5.3 | single target | configuration under `firmware固件/src编译源代码资料/Betafight/` |
 | INAV | 9.0.1 | single target | configuration under `firmware固件/src编译源代码资料/INAV/` |
 
-Prebuilt firmware is in [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/).
+Prebuilt firmware is published as **[GitHub Releases](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases)** (mirror: [Gitee 发行版](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases)). The binaries are not stored in git; the per-version download index is [`firmware固件/built已编译固件/README.md`](firmware固件/built已编译固件/README.md).
 
 PX4 files come in three forms: `.px4` is the application only (flash from QGC); `.hex` and
 `*-merged.bin` both contain the bootloader at `0x08000000` plus the application at `0x08020000`
@@ -109,7 +109,7 @@ PX4 files come in three forms: `.px4` is the application only (flash from QGC); 
 |---|---|
 | [`Circuit_diagram电路图/`](Circuit_diagram电路图/) | Schematics (PDF), PCB Gerber, BOM, pick-and-place and the LCEDA Pro project (VIT6 and MINI) |
 | [`STL图纸/`](STL图纸/) | 3D mechanical models and solder-paste stencils |
-| [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/) | Prebuilt PX4 / ArduPilot / Betaflight / INAV firmware |
+| [`firmware固件/built已编译固件/`](firmware固件/built已编译固件/) | Firmware download index — binaries are published as [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases) / [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases) Releases, not stored in git |
 | [`firmware固件/src编译源代码资料/`](firmware固件/src编译源代码资料/) | PX4 board sources, ArduPilot hwdef, Betaflight/INAV configs, build notes |
 | [`param参数/`](param参数/) | SD-card parameter package for the INA238 (DPM238) power monitor |
 | [`PPT/`](PPT/) | Interface mapping documents and annotated board images |
