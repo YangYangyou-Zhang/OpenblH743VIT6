@@ -16,6 +16,7 @@ Every build is published as a release asset, so a clone of this repository conta
 | [`px4-v1.18.0`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.18.0) | PX4 v1.18.0: `default`/`dds` × `openblh743`/`openblh743fp`, each as `.px4` (application), `.hex` and `-merged.bin` (bootloader + application), plus both bootloaders | QGroundControl: `.px4`. ST-Link/OpenOCD: `.hex`, or the merged `.bin` at `0x08000000` |
 | [`px4-v1.17.0`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0) | PX4 v1.17.0: `default`/`dds` × `openblh743`/`openblh743fp` as `.px4` and `.hex` | QGroundControl: `.px4` |
 | [`px4-v1.17.0-alpha1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0-alpha1) | PX4 v1.17.0-alpha1: same matrix as above | QGroundControl: `.px4` |
+| [`apm-4.7.3`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.3) | ArduPilot Copter/Plane 4.7.3 + OpenDroneID: `.apj`, `.bin`, `_with_bl.hex`, `AP_Bootloader.hex` | Mission Planner / QGC: `.apj`; full chip: `_with_bl.hex` |
 | [`apm-4.7.1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.1) | ArduPilot Copter/Plane 4.7.1: `.apj`, `_with_bl.hex`, `AP_Bootloader.hex` | Mission Planner / QGC: `.apj`; full chip: `_with_bl.hex` |
 | [`betaflight-4.5.3`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/betaflight-4.5.3) | Betaflight 4.5.3 target hex | Betaflight Configurator, DFU mode |
 | [`inav-9.0.1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/inav-9.0.1) | INAV 9.0.1 target hex | INAV Configurator, DFU mode |
@@ -27,6 +28,7 @@ Every build is published as a release asset, so a clone of this repository conta
 | [`px4-v1.18.0`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.18.0) | PX4 v1.18.0：`default`/`dds` × `openblh743`/`openblh743fp`，每项含 `.px4`（仅应用）、`.hex` 与 `-merged.bin`（引导 + 应用），另含两个引导 | QGC：`.px4`；ST-Link/OpenOCD：`.hex`，或把 merged `.bin` 写到 `0x08000000` |
 | [`px4-v1.17.0`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0) | PX4 v1.17.0：`default`/`dds` × `openblh743`/`openblh743fp`，`.px4` 与 `.hex` | QGC：`.px4` |
 | [`px4-v1.17.0-alpha1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0-alpha1) | PX4 v1.17.0-alpha1：同上矩阵 | QGC：`.px4` |
+| [`apm-4.7.3`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.3) | ArduPilot Copter/Plane 4.7.3 + OpenDroneID：`.apj`、`.bin`、`_with_bl.hex`、`AP_Bootloader.hex` | Mission Planner / QGC：`.apj`；整片烧录：`_with_bl.hex` |
 | [`apm-4.7.1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.1) | ArduPilot Copter/Plane 4.7.1：`.apj`、`_with_bl.hex`、`AP_Bootloader.hex` | Mission Planner / QGC：`.apj`；整片烧录：`_with_bl.hex` |
 | [`betaflight-4.5.3`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/betaflight-4.5.3) | Betaflight 4.5.3 目标 hex | Betaflight Configurator，DFU 模式 |
 | [`inav-9.0.1`](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/inav-9.0.1) | INAV 9.0.1 目标 hex | INAV Configurator，DFU 模式 |
