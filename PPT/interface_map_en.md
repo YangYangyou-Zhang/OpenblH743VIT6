@@ -1,6 +1,6 @@
 ﻿# OpenblH743VIT6 / MINI Interface Map
 
-Firmware: PX4 v1.18.0, ArduPilot Copter/Plane 4.7.1, Betaflight 4.5.3, INAV 9.0.1.
+Firmware: PX4 v1.18.0, ArduPilot Copter/Plane 4.7.3, Betaflight 4.5.3, INAV 9.0.1.
 
 Annotated images (in `PPT/annotated/`):
 

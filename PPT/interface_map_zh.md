@@ -1,6 +1,6 @@
 ﻿# OpenblH743VIT6 / MINI 接口映射说明
 
-对应固件：PX4 v1.18.0、ArduPilot Copter/Plane 4.7.1、Betaflight 4.5.3、INAV 9.0.1。
+对应固件：PX4 v1.18.0、ArduPilot Copter/Plane 4.7.3、Betaflight 4.5.3、INAV 9.0.1。
 
 标注图（`PPT/annotated/`）：
 

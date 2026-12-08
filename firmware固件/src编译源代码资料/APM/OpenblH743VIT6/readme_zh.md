@@ -1,7 +1,7 @@
 # OpenblH743VIT6 飞控
 
 基于 STM32H743VIT6 的 ArduPilot 飞控硬件定义。
-固件版本：**ArduPilot Copter-4.7.1 / Plane-4.7.1**
+固件版本：**ArduPilot Copter-4.7.3 / Plane-4.7.3**
 
 ## 硬件配置
 
@@ -27,6 +27,36 @@
 | 蜂鸣器（无源） | PB0 TIM3_CH3 ALARM (ToneAlarm) |
 | 安全开关 | PB2（默认禁用，按下锁定） |
 | 罗盘 | I2C2 (I2C:0)，自动探测（IST8310 等） |
+| 远程 ID | OpenDroneID（已编译，MAVLink / DroneCAN 外置转发器，默认关闭） |
+
+### OpenDroneID（远程 ID）
+
+板级 hwdef 已定义 `AP_OPENDRONEID_ENABLED 1`，Copter / Plane 固件均包含 OpenDroneID 子系统。运行时默认关闭（`DID_ENABLE=0`）。本板没有 Remote ID 射频，需要外置转发器。
+
+**MAVLink 转发器**（例如 BlueMark DroneBeacon、ArduRemoteID）：
+
+- 将转发器接到空闲串口，并把该串口设为 MAVLink2。
+- 以 UART4 为例：`SERIAL4_PROTOCOL=2`，`SERIAL4_BAUD` 按转发器要求设置（57600 写作 `57`，9600 写作 `9`）。
+- `DID_ENABLE=1`，`DID_MAVPORT=4`（UART4 对应 SERIAL4）。
+- `DID_MAVPORT` 仅支持 `0..6`（SERIAL0..SERIAL6）；UART8 是 SERIAL7，不能用于此参数。
+- 修改 `DID_ENABLE`、`DID_MAVPORT` 或 `DID_CANDRIVER` 后需重启飞控。
+
+**DroneCAN 转发器**：
+
+- `DID_ENABLE=1`，`DID_CANDRIVER=1`（CAN1）。
+- 启用 CAN1：`CAN_P1_DRIVER=1`，`CAN_D1_PROTOCOL=1`。
+- 转发器与飞控接在同一 CAN 总线，并保证 120 Ω 终端电阻。
+
+可选参数：
+
+- `DID_OPTIONS=1` 启用解锁前检查；位 1（`2`）允许无 GPS 位置；位 2（`4`）在收到首个 BasicID 后锁定 UAS ID。
+- `DID_BARO_ACC=<米>` 覆盖气压计垂直精度；`-1` 使用气压计默认值。
+
+UAS ID 通常由转发器提供；`DID_OPTIONS=4` 会把首次收到的 BasicID 保存下来，供后续启动复用。
+
+参考：<https://ardupilot.org/copter/docs/common-opendroneid.html>
+
+> 说明：已发布的 `apm-4.7.1` Release 是启用 OpenDroneID 之前的构建；包含本功能的 4.7.3 构建目前为本地测试包，尚未发布。
 
 ## 电池 ADC
 

@@ -189,3 +189,7 @@ define DEFAULT_SERIAL7_BAUD 460
 define OSD_ENABLED 1
 define HAL_OSD_TYPE_DEFAULT 1
 ROMFS_WILDCARD libraries/AP_OSD/fonts/font*.bin
+
+# OpenDroneID (Remote ID) support
+# Compiled in; enable at runtime with DID_ENABLE=1 and DID_MAVPORT or DID_CANDRIVER.
+define AP_OPENDRONEID_ENABLED 1

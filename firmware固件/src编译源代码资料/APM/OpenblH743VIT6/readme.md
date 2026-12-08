@@ -1,7 +1,7 @@
 # OpenblH743VIT6 Flight Controller
 
 STM32H743VIT6 based ArduPilot flight controller hardware definition.
-Firmware version: **ArduPilot Copter-4.7.1 / Plane-4.7.1**
+Firmware version: **ArduPilot Copter-4.7.3 / Plane-4.7.3**
 
 ## Hardware Configuration
 
@@ -27,6 +27,36 @@ Firmware version: **ArduPilot Copter-4.7.1 / Plane-4.7.1**
 | Buzzer (passive) | PB0 TIM3_CH3 ALARM (ToneAlarm) |
 | Safety switch | PB2 (default disabled, press to lock) |
 | Compass | I2C2 (I2C:0), auto-probe (IST8310 etc.) |
+| Remote ID | OpenDroneID (compiled in; MAVLink / DroneCAN external transponder; disabled by default) |
+
+### OpenDroneID (Remote ID)
+
+The board hwdef defines `AP_OPENDRONEID_ENABLED 1`; both Copter and Plane builds include the OpenDroneID subsystem. It is disabled at runtime by default (`DID_ENABLE=0`). This board has no Remote ID radio; an external transponder is required.
+
+**MAVLink transponder** (e.g. BlueMark DroneBeacon, ArduRemoteID):
+
+- Wire the transponder to a free UART and set that UART to MAVLink2.
+- Example with UART4: `SERIAL4_PROTOCOL=2`; set `SERIAL4_BAUD` to the transponder's rate (57600 is `57`, 9600 is `9`).
+- `DID_ENABLE=1`, `DID_MAVPORT=4` (UART4 = SERIAL4).
+- `DID_MAVPORT` accepts `0..6` (SERIAL0..SERIAL6); UART8 is SERIAL7 and cannot be selected.
+- Reboot after changing `DID_ENABLE`, `DID_MAVPORT` or `DID_CANDRIVER`.
+
+**DroneCAN transponder**:
+
+- `DID_ENABLE=1`, `DID_CANDRIVER=1` (CAN1).
+- Enable CAN1: `CAN_P1_DRIVER=1`, `CAN_D1_PROTOCOL=1`.
+- The transponder and the autopilot must share the same CAN bus with 120 Ω termination.
+
+Optional parameters:
+
+- `DID_OPTIONS=1` enables pre-arm checks; bit 1 (`2`) allows a non-GPS position, bit 2 (`4`) locks the UAS ID after the first BasicID.
+- `DID_BARO_ACC=<metres>` overrides the barometer vertical accuracy; `-1` uses the barometer default.
+
+The UAS ID is normally supplied by the transponder. `DID_OPTIONS=4` stores the first received BasicID for reuse on later boots.
+
+Reference: <https://ardupilot.org/copter/docs/common-opendroneid.html>
+
+> Note: the published `apm-4.7.1` release was built before OpenDroneID was enabled. The 4.7.3 build with this feature is currently a local test package and has not been published.
 
 ## Battery ADC
 
