@@ -5,7 +5,7 @@
 
 ---
 
-# ArduPilot 4.7.1 — OpenblH743VIT6 / OpenblH743FP (STM32H743VIT6, 2 MB flash, board ID 18848) — flash / 烧录说明
+# ArduPilot 4.7.1 — OpenblH743VIT6 (STM32H743VIT6, 2 MB flash, board ID 18848) — flash / 烧录说明
 
 Flash layout: APM bootloader `0x08000000` (128 KB region), application `0x08020000`, APJ board ID 18848.
 

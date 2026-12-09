@@ -5,7 +5,7 @@
 
 ---
 
-# PX4 vv1.17.0 — OpenblH743VIT6 / OpenblH743FP (STM32H743VIT6, 2 MB flash, board ID 18848) — flash / 烧录说明
+# PX4 v1.17.0 — OpenblH743VIT6 / OpenblH743FP (STM32H743VIT6, 2 MB flash, board ID 18848) — flash / 烧录说明
 
 Flash layout: bootloader `0x08000000` (128 KB region), application `0x08020000`.
 

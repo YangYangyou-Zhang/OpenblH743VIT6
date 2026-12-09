@@ -16,10 +16,10 @@ All compiled firmware (PX4 / ArduPilot / Betaflight / INAV) is published via Git
 
 ## 烧录方式 / Flashing method
 
-- 单一 `.hex` 整片镜像（APM 的 `_with_bl.hex`、BF/INAV 的 hex、PX4 的 combined/merged `.hex`）可以直接用 **INAV Configurator 或 Betaflight Configurator 的 Firmware Flasher** 整片擦除烧录，不需要手动指定地址。
+- 单一 `.hex` 整片镜像（APM 的 `_with_bl.hex`、BF/INAV 的 hex、PX4 的 combined/merged `.hex`）建议用 **STM32CubeProgrammer / ST-Link** 整片擦除后烧录；BF/INAV Configurator 的 Firmware Flasher 也能加载整片 hex，但对 APM/PX4 镜像不是官方路径，使用前请先确认。
 - 需要指定地址的 `.bin`（PX4 merged `.bin`、bootloader `.bin` 写 `0x08000000`；APM 应用写 `0x08020000`）用 **STM32CubeProgrammer 或 ST-Link** 按地址写入。
 - **PX4**：先烧录 bootloader（combined/bootloader hex 可用 configurator，bin 用 STM32CubeProgrammer/ST-Link），然后用 **QGroundControl** 写入 `.px4` 应用。
-- A single whole-chip `.hex` (APM `_with_bl.hex`, BF/INAV hex, PX4 combined/merged `.hex`) can be flashed directly with the **INAV or Betaflight Configurator Firmware Flasher** (full chip erase) — no manual addresses.
+- A single whole-chip `.hex` (APM `_with_bl.hex`, BF/INAV hex, PX4 combined/merged `.hex`) should be flashed with **STM32CubeProgrammer / ST-Link** after a full-chip erase. The INAV/Betaflight Configurator Firmware Flasher can also load a whole-chip hex, but this is not the official path for APM/PX4 images — verify before using.
 - Separate `.bin` files with explicit addresses (PX4 merged `.bin`, bootloader `.bin` at `0x08000000`; APM application at `0x08020000`) need **STM32CubeProgrammer or ST-Link**.
 - **PX4**: flash the bootloader first (combined/bootloader hex with the configurator, bin with STM32CubeProgrammer/ST-Link), then use **QGroundControl** to write the `.px4` application.
 

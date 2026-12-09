@@ -103,24 +103,15 @@ ArduPilot OpenDroneID 文档：<https://ardupilot.org/copter/docs/common-opendro
 - Version strings in the images: `ArduCopter V4.7.3 (d9c5097c)` and `ArduPlane V4.7.3 (d9c5097c)`.
 - `AP_OpenDroneID::*` symbols and OpenDroneID strings are present in both images.
 - APJ board ID verified as 18848.
-- Not yet flashed or bench-tested; Remote ID operation with a physical transponder is unverified.
+- Both images were flashed on the board: Copter and Plane boot, both IMUs, compass, barometer and battery monitor are detected, and SD mounting/logging was verified on the Plane build.
+- Accelerometer/compass calibration and flight testing were not performed; Remote ID operation with a physical transponder is unverified.
 
 - Copter / Plane 均使用 GCC 10.2.1 编译成功。
 - 镜像内版本串为 `ArduCopter V4.7.3 (d9c5097c)` / `ArduPlane V4.7.3 (d9c5097c)`。
 - 两个镜像均含 `AP_OpenDroneID::*` 符号和 OpenDroneID 字符串。
 - APJ 板 ID 已核对为 18848。
-- 尚未烧录实板验证；与实体转发器的 Remote ID 通联未验证。
-
-## Flash / 烧录
-
-- Mission Planner / QGC: flash `arducopter.apj` or `arduplane.apj`.
-- ST-LINK: flash `arducopter_with_bl.hex` / `arduplane_with_bl.hex` for a full-chip image including bootloader.
-- Mission Planner / QGC：烧录 `arducopter.apj` / `arduplane.apj`。
-- ST-LINK：烧录 `arducopter_with_bl.hex` / `arduplane_with_bl.hex`（含 bootloader 的整片镜像）。
-
----
-
-© 2026 洋洋柚 (@zhangyangyangyou) · OpenblH743VIT6
+- 两个镜像均已在实板烧录：Copter / Plane 均能启动，双 IMU、罗盘、气压计、电池监测均能识别，Plane 版本已验证 SD 挂载与日志写入。
+- 未做加速度计/罗盘校准，未飞行；与实体转发器的 Remote ID 通联未验证。
 
 ## Flash / 烧录
 
@@ -130,9 +121,14 @@ Flash layout: APM bootloader `0x08000000` (128 KB region), application `0x080200
 |---|---|
 | `APM/AP_Bootloader.hex` | ArduPilot bootloader, write at `0x08000000` |
 | `APM/arducopter.apj`, `APM/arduplane.apj` | Applications for Mission Planner / QGC (require the APM bootloader) |
-| `APM/arducopter.bin` / `.hex` | Application as raw binary / Intel HEX (application only) |
+| `APM/arducopter.bin` / `arduplane.bin` | Application as raw binary (application only) |
 | `APM/*_with_bl.hex` | Combined image: bootloader + application, write at `0x08000000` |
 
 - **Application only**: Mission Planner / QGC → *Install Firmware → Custom .apj*（需已装 APM 引导）。
 - **Whole chip**: `STM32_Programmer_CLI.exe -c port=USB1 -e all` 后 `-w APM/arducopter_with_bl.hex -v`。
+- **Bootloader only**: `-w APM/AP_Bootloader.hex -v`。
 - 烧录 PX4 镜像会替换 APM 引导，切回前先烧回 `AP_Bootloader.hex`；BF/INAV 镜像会覆盖引导。
+
+---
+
+© 2026 洋洋柚 (@zhangyangyangyou) · OpenblH743VIT6
