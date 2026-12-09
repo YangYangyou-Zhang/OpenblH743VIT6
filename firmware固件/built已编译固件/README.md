@@ -9,7 +9,6 @@ All compiled firmware (PX4 / ArduPilot / Betaflight / INAV) is published via Git
 |---|---|---|
 | PX4 v1.18.0 | [px4-v1.18.0.md](px4-v1.18.0.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.18.0) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/px4-v1.18.0) |
 | PX4 v1.17.0 | [px4-v1.17.0.md](px4-v1.17.0.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/px4-v1.17.0) |
-| PX4 v1.17.0-alpha1 | [px4-v1.17.0-alpha1.md](px4-v1.17.0-alpha1.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/px4-v1.17.0-alpha1) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/px4-v1.17.0-alpha1) |
 | ArduPilot 4.7.3 + OpenDroneID | [apm-4.7.3.md](apm-4.7.3.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.3) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/apm-4.7.3) |
 | ArduPilot 4.7.1 | [apm-4.7.1.md](apm-4.7.1.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/apm-4.7.1) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/apm-4.7.1) |
 | Betaflight 4.5.3 | [betaflight-4.5.3.md](betaflight-4.5.3.md) | [GitHub](https://github.com/YangYangyou-Zhang/OpenblH743VIT6/releases/tag/betaflight-4.5.3) · [Gitee](https://gitee.com/zhangyangyangyou/OpenblH743VIT6/releases/tag/betaflight-4.5.3) |
