@@ -16,6 +16,7 @@ upstream.
 | `sensors/compass.h` | Adds `MAG_QMC5883P = 10` |
 | `sensors/compass.c` | QMC5883P include, I2C bus init, AUTO detection |
 | `cli/settings.c` | Adds `"SPL06"` to `baro_hardware` and `"QMC5883P"` to `mag_hardware` |
+| `osd/bf-4.5.3-osd-defaults.patch` | Small diff for `pg/vcd.c` + `osd/osd.c`; defaults to `vcd_video_system = AUTO` and `osd_displayport_device = MAX7456` when the target defines `OSD_DEFAULT_VIDEO_SYSTEM_AUTO` / `OSD_DEFAULT_DISPLAYPORT_MAX7456` |
 
 ## Apply
 
@@ -26,6 +27,7 @@ cp -r patches/drivers/barometer/* ../betaflight/src/main/drivers/barometer/
 cp -r patches/drivers/compass/*   ../betaflight/src/main/drivers/compass/
 cp -r patches/sensors/*           ../betaflight/src/main/sensors/
 cp    patches/cli/settings.c      ../betaflight/src/main/cli/
+git -C ../betaflight apply ../patches/osd/bf-4.5.3-osd-defaults.patch
 ```
 
 `OpenblH743VIT6/config.h` must have:
@@ -37,6 +39,9 @@ cp    patches/cli/settings.c      ../betaflight/src/main/cli/
 #define USE_MAG
 #define USE_MAG_QMC5883P
 #define MAG_QMC5883P_ALIGN CW270_DEG_FLIP
+
+#define OSD_DEFAULT_DISPLAYPORT_MAX7456
+#define OSD_DEFAULT_VIDEO_SYSTEM_AUTO
 ```
 
 `BARO_I2C_INSTANCE` and `MAG_I2C_INSTANCE` are already `I2CDEV_1`; both chips are on **I2C1

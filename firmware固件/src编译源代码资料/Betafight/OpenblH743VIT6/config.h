@@ -45,8 +45,24 @@
 // #define USE_MAG_QMC5883
 // #define QMC5883L_MAG_I2C_ADDRESS  0x2C
 #define USE_MAX7456
-// #define USE_SDCARD
-// #define USE_SDCARD_SDIO
+// Betaflight's USE_OSD_HD default selects the MSP displayport and the HD video
+// system. This board has an analog AT7456E, so default to MAX7456 + AUTO.
+#define OSD_DEFAULT_DISPLAYPORT_MAX7456
+#define OSD_DEFAULT_VIDEO_SYSTEM_AUTO
+
+// SD card: SDMMC1, 4-bit, pins per the board schematic / APM hwdef.
+// Without SDIO_DEVICE + the pin defines, sdioHardware stays NULL and SD_Init()
+// dereferences it during boot, which is what previously looked like an SD init hang.
+#define USE_SDCARD
+#define USE_SDCARD_SDIO
+#define SDIO_DEVICE          SDIODEV_1
+#define SDIO_USE_4BIT        true
+#define SDIO_CK_PIN          PC12
+#define SDIO_CMD_PIN         PD2
+#define SDIO_D0_PIN          PC8
+#define SDIO_D1_PIN          PC9
+#define SDIO_D2_PIN          PC10
+#define SDIO_D3_PIN          PC11
 
 // Motor / PWM outputs.
 // NOTE: PB0 was the passive buzzer in the APM hwdef. The buzzer shares TIM3 with
@@ -85,8 +101,11 @@
 #define I2C2_SCL_PIN         PB10
 #define I2C2_SDA_PIN         PB11
 
-#define LED0_PIN             PE3
-#define LED1_PIN             PE2
+// LED0 is the status/heartbeat LED; LED1 is the GPS/activity LED.
+// PE2 is the red LED and PE3 the green LED (per PX4 board_config). The MINI
+// board only has the red LED populated, so it must be LED0 to show alive status.
+#define LED0_PIN             PE2
+#define LED1_PIN             PE3
 
 #define SPI1_SCK_PIN         PA5
 #define SPI1_SDI_PIN         PA6

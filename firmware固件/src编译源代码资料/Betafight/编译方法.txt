@@ -21,6 +21,7 @@ cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/b
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/compass/*   src/main/drivers/compass/
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/sensors/*           src/main/sensors/
 cp    <repo>/firmware固件/src编译源代码资料/Betafight/patches/cli/settings.c      src/main/cli/
+git apply <repo>/firmware固件/src编译源代码资料/Betafight/patches/osd/bf-4.5.3-osd-defaults.patch
 
 # 把 OpenblH743VIT6 文件夹放到 src/config/configs 目录下
 # 4.5.3 不要执行 make configs（会去 clone GitHub 的 betaflight/config 仓库）
@@ -35,5 +36,7 @@ make OpenblH743VIT6 ARM_SDK_DIR=$HOME/gcc-arm-none-eabi-10-2020-q4-major GCC_REQ
 # - IMU 方向：CW90_DEG_FLIP
 # - SPL06 气压计：已通过本地补丁支持，config.h 已启用 USE_BARO / USE_BARO_SPL06
 # - QMC5883P 磁力计：已通过本地补丁支持，config.h 已启用 USE_MAG / USE_MAG_QMC5883P
-# - SD 卡：暂不支持，USE_SDCARD 仍保持注释
+# - SD 卡：已启用 SDMMC1 4-bit SDIO（SDIO_DEVICE=SDIODEV_1，PC12/PD2/PC8-PC11），黑盒默认 SDCARD
+# - OSD：默认 vcd_video_system=AUTO、osd_displayport_device=MAX7456（osd defaults 补丁）
+# - LED：LED0=PE2 红灯（状态），LED1=PE3 绿灯（GPS/活动）；MINI 只有红灯
 # - 烧录后 CLI 执行 defaults + save（否则 IMU 方向读到旧配置值）

@@ -11,7 +11,8 @@ STM32H743VIT6（2MB Flash）定制飞控的 Betaflight unified target 配置。�
 | OSD (MAX7456) | SPI1 | SCK=PA5, MISO=PA6, MOSI=PA7, CS=PC4 |
 | 气压计 SPL06 | I2C1 | SCL=PB6, SDA=PB7，0x77 —— 已通过本地驱动补丁支持，见下 |
 | 磁力计 QMC5883P | I2C1 | SCL=PB6, SDA=PB7，0x2C —— 已通过本地驱动补丁支持，见下 |
-| SD 卡 | SDMMC1 4-bit | ⚠️ 暂不支持（初始化卡住，已禁用） |
+| SD 卡 | SDMMC1 4-bit | CK=PC12, CMD=PD2, D0–D3=PC8–PC11；黑盒日志 |
+| 指示灯 | — | LED0=PE2 红灯（状态），LED1=PE3 绿灯（GPS/活动）；MINI 版只有红灯 |
 | 12 路 PWM | — | 见下表 |
 
 IMU 方向：`CW90_DEG_FLIP`（上机实测校准）。
@@ -45,9 +46,9 @@ IMU 方向：`CW90_DEG_FLIP`（上机实测校准）。
 
 ## 已知问题 / 未完成项
 
-> **SD 卡暂不支持；SPL06 气压计和 QMC5883P 磁力计已通过 `../patches/` 的本地补丁支持。**
+> **SD 卡和黑盒已启用；SPL06 气压计和 QMC5883P 磁力计通过 `../patches/` 的本地补丁支持。**
 
-1. **SD 卡（SDMMC1）暂不支持**：`USE_SDCARD_SDIO` 开启后，SD 卡初始化会卡住 `init()` 流程，挡住后面的 USB 初始化，导致「烧录后 USB 完全不识别」。当前已在 config.h 里**注释掉 `USE_SDCARD` / `USE_SDCARD_SDIO`** 绕过。后续版本修复 SDMMC 初始化死等（类似 INAV 的 "SD card Startup failed"，但 BF 这里没加超时）后再启用。
+1. **SD 卡 / OSD 默认值**：`USE_SDCARD` + `USE_SDCARD_SDIO` 必须配合 `SDIO_DEVICE` 和 SDIO 引脚定义。STM32H7 上只要定义了 `USE_SDCARD_SDIO`，Betaflight 就会强制 `sdcard_mode = SDIO`；缺少这些定义时 `sdioHardware` 为 `NULL`，启动时 `SD_Init()` 会空指针访问。现在 target 已定义 `SDIODEV_1`、4-bit 模式和 PC12/PD2/PC8–PC11。OSD 默认值也通过 OSD defaults 补丁固定为 `vcd_video_system = AUTO` + `osd_displayport_device = MAX7456`。
 
 ## SPL06 气压计（本地补丁）
 
@@ -59,6 +60,7 @@ Betaflight 4.5.3 没有 SPL06 驱动。`../patches/` 里是从 INAV 移植的补
 cp -r patches/drivers/barometer/* ../betaflight/src/main/drivers/barometer/
 cp -r patches/sensors/*           ../betaflight/src/main/sensors/
 cp    patches/cli/settings.c      ../betaflight/src/main/cli/
+git -C ../betaflight apply ../patches/osd/bf-4.5.3-osd-defaults.patch
 ```
 
 `config.h` 里已启用 `USE_BARO` 和 `USE_BARO_SPL06`。烧录后 `status` 应显示 Barometer；
@@ -77,6 +79,13 @@ Betaflight 4.5.3 只有 QMC5883L 驱动（地址 0x0D），板载 QMC5883P 是 0
 
 补丁只适用于 Betaflight 4.5.3，升级 BF 后需要重新应用。
 
+## OSD 默认值（本地补丁）
+
+Betaflight 4.5.3 定义了 `USE_OSD_HD`，默认 displayport 是 `MSP`、默认视频制式是 `HD`，
+板载 AT7456E 会被忽略。本地补丁 `../patches/osd/bf-4.5.3-osd-defaults.patch` 把编译默认值
+改为 `osd_displayport_device = MAX7456` 和 `vcd_video_system = AUTO`；`config.h` 通过
+`OSD_DEFAULT_DISPLAYPORT_MAX7456` 和 `OSD_DEFAULT_VIDEO_SYSTEM_AUTO` 启用。
+
 ## 编译方法
 
 已用 Betaflight 4.5.3 + GCC 10.2.1 实测（官方 4.5.3 工具链是 10.3.1）。
@@ -91,6 +100,7 @@ cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/b
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/compass/*   src/main/drivers/compass/
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/sensors/*           src/main/sensors/
 cp    <repo>/firmware固件/src编译源代码资料/Betafight/patches/cli/settings.c      src/main/cli/
+git apply <repo>/firmware固件/src编译源代码资料/Betafight/patches/osd/bf-4.5.3-osd-defaults.patch
 
 # 把本文件夹（OpenblH743VIT6）放到 src/config/configs/ 目录下
 # 4.5.3 不要执行 `make configs`（会去 clone GitHub 的 betaflight/config 仓库）

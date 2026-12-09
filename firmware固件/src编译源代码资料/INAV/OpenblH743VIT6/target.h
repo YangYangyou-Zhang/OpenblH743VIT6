@@ -28,8 +28,11 @@
 #define TARGET_BOARD_IDENTIFIER "OPH7"
 #define USBD_PRODUCT_STRING  "OpenblH743VIT6"
 
-#define LED0                    PE3
-#define LED1                    PE2
+// LED0 is the status/heartbeat LED; LED1 is the GPS/activity LED.
+// PE2 is the red LED and PE3 the green LED (per PX4 board_config). The MINI
+// board only has the red LED populated, so it must be LED0 to show alive status.
+#define LED0                    PE2
+#define LED1                    PE3
 
 // *************** SPI1 OSD **************************
 #define USE_SPI

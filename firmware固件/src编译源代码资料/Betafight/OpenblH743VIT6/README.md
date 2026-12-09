@@ -11,7 +11,8 @@ Betaflight unified target configuration for the custom STM32H743VIT6 (2MB Flash)
 | OSD (MAX7456) | SPI1 | SCK=PA5, MISO=PA6, MOSI=PA7, CS=PC4 |
 | Barometer SPL06 | I2C1 | SCL=PB6, SDA=PB7, 0x77 — supported via local driver patch, see below |
 | Magnetometer QMC5883P | I2C1 | SCL=PB6, SDA=PB7, 0x2C — supported via local driver patch, see below |
-| SD card | SDMMC1 4-bit | ⚠️ not yet supported (init hangs, disabled) |
+| SD card | SDMMC1 4-bit | CK=PC12, CMD=PD2, D0–D3=PC8–PC11; blackbox |
+| LEDs | — | LED0=PE2 red (status), LED1=PE3 green (GPS/activity); MINI has only the red LED |
 | 12 PWM outputs | — | See table below |
 
 IMU orientation: `CW90_DEG_FLIP` (calibrated on the actual board).
@@ -46,9 +47,9 @@ Of the 12 PWM outputs, 10 support DShot; 2 can only do regular PWM because the S
 
 ## Known Issues / Unfinished Items
 
-> **The SD card is not yet supported. The SPL06 barometer and QMC5883P compass are supported via the local patches in `../patches/`.**
+> **The SD card and blackbox are now enabled. The SPL06 barometer and QMC5883P compass are supported via the local patches in `../patches/`.**
 
-1. **SD card (SDMMC1) not yet supported**: With `USE_SDCARD_SDIO` enabled, SD card initialization hangs the `init()` flow and blocks the subsequent USB initialization, causing "USB completely unrecognized after flashing". Currently `USE_SDCARD` / `USE_SDCARD_SDIO` are **commented out in config.h** to work around it. Re-enable once a future release fixes the SDMMC init dead-wait (similar to INAV's "SD card Startup failed", but BF doesn't add a timeout here).
+1. **SD card / OSD defaults**: `USE_SDCARD` + `USE_SDCARD_SDIO` require `SDIO_DEVICE` and the SDIO pin defines. On STM32H7 Betaflight forces `sdcard_mode = SDIO` whenever `USE_SDCARD_SDIO` is defined; without those defines `sdioHardware` stays `NULL` and `SD_Init()` faults during boot. The target now defines `SDIODEV_1`, 4-bit mode, and the PC12/PD2/PC8–PC11 pins. The OSD defaults are also fixed to `vcd_video_system = AUTO` + `osd_displayport_device = MAX7456` via the OSD defaults patch.
 
 ## SPL06 barometer (local patch)
 
@@ -61,6 +62,7 @@ Apply before building:
 cp -r patches/drivers/barometer/* ../betaflight/src/main/drivers/barometer/
 cp -r patches/sensors/*           ../betaflight/src/main/sensors/
 cp    patches/cli/settings.c      ../betaflight/src/main/cli/
+git -C ../betaflight apply ../patches/osd/bf-4.5.3-osd-defaults.patch
 ```
 
 `config.h` already enables `USE_BARO` and `USE_BARO_SPL06`. After flashing, `status` should
@@ -79,6 +81,14 @@ After flashing, `status` should show `Compass`; if AUTO misses it, run
 
 The patches are specific to Betaflight 4.5.3 and must be re-applied after upgrading.
 
+## OSD defaults (local patch)
+
+Betaflight 4.5.3 defines `USE_OSD_HD`, which makes the default displayport `MSP` and the
+default video system `HD`; the onboard AT7456E would then be ignored. The local patch
+`../patches/osd/bf-4.5.3-osd-defaults.patch` changes the compiled-in defaults to
+`osd_displayport_device = MAX7456` and `vcd_video_system = AUTO`. `config.h` enables the
+patch through `OSD_DEFAULT_DISPLAYPORT_MAX7456` and `OSD_DEFAULT_VIDEO_SYSTEM_AUTO`.
+
 ## Build
 
 Tested with Betaflight 4.5.3 and GCC 10.2.1 (the official 4.5.3 toolchain is 10.3.1).
@@ -93,6 +103,7 @@ cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/b
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/compass/*   src/main/drivers/compass/
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/sensors/*           src/main/sensors/
 cp    <repo>/firmware固件/src编译源代码资料/Betafight/patches/cli/settings.c      src/main/cli/
+git apply <repo>/firmware固件/src编译源代码资料/Betafight/patches/osd/bf-4.5.3-osd-defaults.patch
 
 # Put this folder (OpenblH743VIT6) at src/config/configs/OpenblH743VIT6/
 # Do NOT run `make configs` with 4.5.3 — it clones GitHub's betaflight/config repo.

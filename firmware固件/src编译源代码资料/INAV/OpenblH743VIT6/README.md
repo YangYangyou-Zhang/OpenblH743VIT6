@@ -12,12 +12,17 @@ STM32H743VIT6（2MB Flash）定制飞控的 INAV target。引脚以 ArduPilot �
 | 气压计 BMP280 / SPL06 | I2C1 | SCL=PB6, SDA=PB7（SPL06 0x77） |
 | 磁力计 QMC5883P | I2C1 | SCL=PB6, SDA=PB7（0x2C） |
 | SD 卡 | SDMMC1 4-bit | 黑盒日志 |
+| 指示灯 | — | LED0=PE2 红灯（状态），LED1=PE3 绿灯（GPS/活动）；MINI 版只有红灯 |
 | 12 路 PWM | — | 见下表 |
 
 IMU 方向：`CW90_DEG_FLIP`（上机实测校准，对应 hwdef 的 `ROTATION_ROLL_180` + 90° yaw）。
 
 已启用功能：OSD、VBAT、电流计、黑盒、电调遥测（`USE_ESC_SENSOR`）和 4-way BLHeli 接口
 （`USE_SERIAL_4WAY_BLHELI_INTERFACE`）。
+
+OSD 使用 SPI1 上的 AT7456E（CS PC4），INAV 默认 `osd_video_system = AUTO` 会自动识别；
+实板 `status` 显示 `OSD: MAX7456 [30 x 16]`。LED0 是红灯（PE2，状态/心跳），LED1 是绿灯
+（PE3，GPS/活动）；MINI 版只焊红灯，所以唯一的红灯会作为系统存活指示慢闪。
 
 ## 串口 / 接口图
 

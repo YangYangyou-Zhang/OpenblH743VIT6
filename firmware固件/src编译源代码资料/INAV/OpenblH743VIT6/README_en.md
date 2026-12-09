@@ -12,12 +12,18 @@ INAV target for the custom STM32H743VIT6 (2MB Flash) flight controller. Pin assi
 | Barometer BMP280 / SPL06 | I2C1 | SCL=PB6, SDA=PB7 (SPL06 at 0x77) |
 | Magnetometer QMC5883P | I2C1 | SCL=PB6, SDA=PB7 (0x2C) |
 | SD card | SDMMC1 4-bit | Blackbox log |
+| LEDs | — | LED0=PE2 red (status), LED1=PE3 green (GPS/activity); MINI has only the red LED |
 | 12 PWM outputs | — | See table below |
 
 IMU orientation: `CW90_DEG_FLIP` (calibrated on the actual board, corresponding to hwdef's `ROTATION_ROLL_180` + 90° yaw).
 
 Enabled features: OSD, VBAT, current meter, blackbox, ESC telemetry (`USE_ESC_SENSOR`) and the
 4-way BLHeli interface (`USE_SERIAL_4WAY_BLHELI_INTERFACE`).
+
+The OSD is the AT7456E on SPI1 (CS PC4); INAV's default `osd_video_system = AUTO` detects it
+automatically, and the bench `status` reports `OSD: MAX7456 [30 x 16]`. LED0 is the red LED
+(PE2, status/heartbeat) and LED1 is the green LED (PE3, GPS/activity); the MINI board only has
+the red LED, so that single LED blinks as the system-alive indicator.
 
 ## Serial ports / interface map
 

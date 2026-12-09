@@ -21,6 +21,7 @@ cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/b
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/drivers/compass/*   src/main/drivers/compass/
 cp -r <repo>/firmware固件/src编译源代码资料/Betafight/patches/sensors/*           src/main/sensors/
 cp    <repo>/firmware固件/src编译源代码资料/Betafight/patches/cli/settings.c      src/main/cli/
+git apply <repo>/firmware固件/src编译源代码资料/Betafight/patches/osd/bf-4.5.3-osd-defaults.patch
 
 # Place the OpenblH743VIT6 folder under src/config/configs/
 # Do NOT run "make configs" with 4.5.3 (it clones GitHub's betaflight/config repo).
@@ -35,5 +36,7 @@ make OpenblH743VIT6 ARM_SDK_DIR=$HOME/gcc-arm-none-eabi-10-2020-q4-major GCC_REQ
 # - IMU orientation: CW90_DEG_FLIP
 # - SPL06 barometer: supported via the local patch; USE_BARO / USE_BARO_SPL06 are enabled in config.h
 # - QMC5883P magnetometer: supported via the local patch; USE_MAG / USE_MAG_QMC5883P are enabled
-# - SD card: not yet supported; USE_SDCARD remains commented out
+# - SD card: SDMMC1 4-bit SDIO enabled (SDIO_DEVICE=SDIODEV_1, PC12/PD2/PC8-PC11); blackbox defaults to SDCARD
+# - OSD: defaults to vcd_video_system=AUTO and osd_displayport_device=MAX7456 (osd defaults patch)
+# - LEDs: LED0=PE2 red (status), LED1=PE3 green (GPS/activity); MINI has only the red LED
 # - After flashing, run defaults + save in the CLI once (otherwise the IMU orientation reads the old config value)

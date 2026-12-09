@@ -1,0 +1,32 @@
+diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+index 7bff7f4..a103d7f 100644
+--- a/src/main/osd/osd.c
++++ b/src/main/osd/osd.c
+@@ -413,7 +413,11 @@ void pgResetFn_osdConfig(osdConfig_t *osdConfig)
+     osdConfig->aux_symbol = 'A';
+ 
+     // Make it obvious on the configurator that the FC doesn't support HD
+-#ifdef USE_OSD_HD
++#if defined(OSD_DEFAULT_DISPLAYPORT_MAX7456)
++    osdConfig->displayPortDevice = OSD_DISPLAYPORT_DEVICE_MAX7456;
++    osdConfig->canvas_cols = OSD_SD_COLS;
++    osdConfig->canvas_rows = OSD_SD_ROWS;
++#elif defined(USE_OSD_HD)
+     osdConfig->displayPortDevice = OSD_DISPLAYPORT_DEVICE_MSP;
+     osdConfig->canvas_cols = OSD_HD_COLS;
+     osdConfig->canvas_rows = OSD_HD_ROWS;
+diff --git a/src/main/pg/vcd.c b/src/main/pg/vcd.c
+index c0a8b6a..06da00b 100644
+--- a/src/main/pg/vcd.c
++++ b/src/main/pg/vcd.c
+@@ -33,7 +33,9 @@ PG_REGISTER_WITH_RESET_FN(vcdProfile_t, vcdProfile, PG_VCD_CONFIG, 0);
+ void pgResetFn_vcdProfile(vcdProfile_t *vcdProfile)
+ {
+     // Make it obvious on the configurator that the FC doesn't support HD
+-#ifdef USE_OSD_HD
++#if defined(OSD_DEFAULT_VIDEO_SYSTEM_AUTO)
++    vcdProfile->video_system = VIDEO_SYSTEM_AUTO;
++#elif defined(USE_OSD_HD)
+     vcdProfile->video_system = VIDEO_SYSTEM_HD;
+ #else
+     vcdProfile->video_system = VIDEO_SYSTEM_AUTO;
